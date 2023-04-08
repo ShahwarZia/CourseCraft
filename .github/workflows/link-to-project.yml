@@ -6,11 +6,26 @@ jobs:
   link-to-project:
     runs-on: ubuntu-latest
     steps:
-      - name: Add to Project
-        uses: peter-evans/create-issue-from-file@v2
+      - name: Link Issue to Project
+        uses: actions/github-script@v3.2.0
         with:
-          repo-token: ${{ secrets.GITHUB_TOKEN }}
-          issue-title: ${{ github.event.issue.title }}
-          issue-body: ${{ github.event.issue.body }}
-          project-name: Learn
-          column-name: Todo
+          script: |
+            const project = 'Learn';
+            const columnName = 'Todo';
+            const payload = {
+              project_cards: [
+                {
+                  column_name: columnName
+                }
+              ]
+            };
+            const { data: projects } = await github.projects.listForRepo({ owner: context.repo.owner, repo: context.repo.repo });
+            const targetProject = projects.find(p => p.name.toLowerCase() === project.toLowerCase());
+            if (!targetProject) {
+              throw new Error(`Project '${project}' not found in repository '${context.repo.owner}/${context.repo.repo}'.`);
+            }
+            const { data: issues } = await github.issues.listForRepo({ owner: context.repo.owner, repo: context.repo.repo });
+            const { number } = issues.find(i => i.title === context.payload.issue.title && i.body === context.payload.issue.body);
+            await github.projects.createCard({ column_id: targetProject.columns.find(c => c.name.toLowerCase() === columnName.toLowerCase()).id, content_id: number, content_type: 'Issue' });
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
