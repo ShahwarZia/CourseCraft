@@ -10,7 +10,7 @@ jobs:
         uses: actions/github-script@v3.2.0
         with:
           script: |
-            const project = '@ShahwarZia's Learn';
+            const project = '@ShahwarZia\'s Learn';
             const columnName = 'Todo';
             const payload = {
               project_cards: [
