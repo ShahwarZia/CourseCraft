@@ -1,0 +1,16 @@
+name: Link Issue to Project
+on:
+  issues:
+    types: [opened]
+jobs:
+  link-to-project:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Add to Project
+        uses: peter-evans/create-issue-from-file@v2
+        with:
+          repo-token: ${{ secrets.GITHUB_TOKEN }}
+          issue-title: ${{ github.event.issue.title }}
+          issue-body: ${{ github.event.issue.body }}
+          project-name: Learn
+          column-name: Todo
