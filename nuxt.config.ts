@@ -1,5 +1,11 @@
 // https://nuxt.com/docs/api/configuration/nuxt-config
 export default defineNuxtConfig({
+  app: {
+    head: {
+      title: 'Course Craft',
+    },
+  },
+
   compatibilityDate: '2026-03-11',
   devtools: { enabled: true },
 
