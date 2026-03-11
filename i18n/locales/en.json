@@ -1,0 +1,9 @@
+{
+  "get_one_time_access_code": "get one time access code",
+  "login_failed": "Login Failed",
+  "email_address": "Email Address",
+  "login_to_coursecraft": "Login to CourseCraft",
+  "email": "E-mail",
+  "login_email_sent": "Login email sent",
+  "check_email_for_magic_link": "Check your email for the magic link!"
+}
