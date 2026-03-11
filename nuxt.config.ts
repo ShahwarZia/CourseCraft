@@ -18,4 +18,6 @@ export default defineNuxtConfig({
       { code: 'de', name: 'Deutsch', file: 'de.json' },
     ],
   },
+
+  css: ['~/assets/css/main.css'],
 });
