@@ -7,5 +7,22 @@
   "login_email_sent": "Login email sent",
   "check_email_for_magic_link": "Check your email for the magic link!",
   "app_title": "CourseCraft",
-  "app_description": "Turn any book into an interactive learning course."
+  "app_description": "Turn any book into an interactive learning course.",
+  "uploading": "Uploading",
+  "upload_book_to_server": "Upload book to server",
+  "upload_successful": "Upload successfully",
+  "upload_failed": "Upload failed",
+  "book_uploaded_successfully": "Book has been uploaded successfully",
+  "uploaded": "Uploaded",
+  "processed": "Processed",
+  "extracted": "Extracted",
+  "add_your_book": "Step 1: Add your Book",
+  "allowed_file_types": "PDF or Text files only",
+  "no_books_found": "No books found for the user",
+  "my_books": "My books",
+  "actions": "Actions",
+  "process": "Process",
+  "name": "Name",
+  "status": "Status",
+  "created_at": "Created at"
 }
