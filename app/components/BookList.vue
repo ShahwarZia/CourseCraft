@@ -77,8 +77,8 @@ let columns: TableColumn<bookColumns>[] = [
               : statusValue === 'chapters_created' ||
                   statusValue === 'concepts_created' ||
                   statusValue === 'lessons_created'
-              ? 'neutral'
-              : 'success';
+                ? 'neutral'
+                : 'success';
 
       return h(
         UBadge,
@@ -151,6 +151,7 @@ async function processBook(id: number) {
       success: true;
       preview: string;
       fullLength: number;
+      updatedStatus?: string | null;
     };
     type ProcessBookFailure = {
       success: false;
@@ -161,20 +162,21 @@ async function processBook(id: number) {
     const response = await $fetch<ProcessBookSuccess | ProcessBookFailure>(
       '/api/process-book',
       {
-      method: 'POST',
-      body: { bookId: id },
+        method: 'POST',
+        body: { bookId: id },
       }
     );
 
     if (response.success) {
       console.log('Success! Extracted Text Preview:\n', response.preview);
       console.log('Total characters extracted:', response.fullLength);
+      console.log('Updated status (API):', response.updatedStatus);
 
       // Refresh the table so the status updates to 'processed' (or 'extracted')
       await refresh();
     } else {
       console.error('Extraction Error:', response.error);
-      alert('Failed to process book. Check console for details.');
+      alert(`Failed to process book: ${response.error}`);
     }
   } catch (error) {
     console.error('Network or Server Error:', error);
