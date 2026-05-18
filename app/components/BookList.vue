@@ -99,12 +99,13 @@ let columns: TableColumn<bookColumns>[] = [
     header: t('actions'),
     accessorKey: 'actions',
     cell: ({ row }) => {
-      const rowId = Number(row.getValue('id') ?? row.original.id);
+      const rowId = Number(row.original.id);
       const rowStatus = row.getValue('status') as string | null | undefined;
 
       const isProcessing = processingId.value === rowId;
       const disabled =
-        rowStatus !== 'uploaded' || (processingId.value !== null && !isProcessing);
+        rowStatus !== 'uploaded' ||
+        (processingId.value !== null && !isProcessing);
 
       return h(
         UButton,
