@@ -8,10 +8,13 @@
       </p>
     </div>
 
+    <BookUploader @book-uploaded="bookListRef?.refresh?.()" />
     <BookList ref="bookListRef" />
   </div>
 </template>
 
 <script setup lang="ts">
 const { t } = useI18n();
+
+const bookListRef = useTemplateRef('bookListRef');
 </script>
