@@ -1,31 +1,29 @@
 <template>
-  <UContainer class="py-20">
-    <UCard variant="soft" class="mx-auto max-w-xl">
-      <template #header>
-        <div class="prose prose-sm dark:prose-invert">
-          <h1>{{ t('login_to_coursecraft') }}</h1>
-        </div>
-      </template>
-
-      <div class="space-y-4">
-        <UForm :state @submit="handleLogin">
-          <UFormField :label="t('email')" name="email">
-            <UInput
-              v-model="state.email"
-              type="email"
-              :placeholder="t('email_address')"
-            />
-          </UFormField>
-
-          <UButton
-            :label="t('get_one_time_access_code')"
-            type="submit"
-            color="secondary"
-          />
-        </UForm>
+  <UCard variant="soft" class="w-full max-w-md mx-auto mt-10">
+    <template #header>
+      <div class="text-center text-lg font-bold">
+        <h1>{{ t('login_to_coursecraft') }}</h1>
       </div>
-    </UCard>
-  </UContainer>
+    </template>
+
+    <UForm :state @submit="handleLogin">
+      <UFormField :label="t('email')" name="email">
+        <UInput
+          v-model="state.email"
+          type="email"
+          class="w-full"
+          :placeholder="t('email_address')"
+        />
+      </UFormField>
+
+      <UButton
+        :label="t('get_one_time_access_code')"
+        type="submit"
+        color="secondary"
+        block
+      />
+    </UForm>
+  </UCard>
 </template>
 
 <script setup lang="ts">
