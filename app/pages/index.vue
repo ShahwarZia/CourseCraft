@@ -8,7 +8,7 @@
       </p>
     </div>
 
-    <BookUploader />
+    <BookList ref="bookListRef" />
   </div>
 </template>
 
