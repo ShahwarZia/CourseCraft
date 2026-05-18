@@ -1,39 +1,26 @@
 <template>
-  <UCard class="w-full max-w-md mx-auto mt-10">
-    <template #header>
-      <div class="text-center">
-        <h2 class="text-xl font-semibold">Step 1: Add your Book</h2>
-        <p class="text-sm text-gray-400">PDF or Text files only</p>
-      </div>
-    </template>
-
-    <div class="flex flex-col items-center gap-4 py-6">
-      <input
-        type="file"
-        id="file-upload"
-        class="hidden"
+  <UCard variant="soft" class="w-full max-w-md mx-auto mt-10">
+    <UForm @submit.prevent="uploadBook">
+        <UFileUpload
+        :label="t('add_your_book')"
+        :description="t('allowed_file_types')"
+        v-model="selectedFile"
         accept=".pdf,.txt"
-        @change="handleFileUpload"
+        :loading="isUploading"
+        layout="list"
       />
 
       <UButton
+:label="isUploading ? t('uploading') : t('upload_book_to_server')"
+        :disabled="!selectedFile || isUploading"
         icon="i-heroicons-cloud-arrow-up"
         size="xl"
         color="primary"
         variant="solid"
-        :loading="isUploading"
-        @click="
-          () => {
-            const fileInput = document.getElementById(
-              'file-upload'
-            ) as HTMLInputElement;
-            fileInput.click();
-          }
-        "
-      >
-        Select File
-      </UButton>
-    </div>
+        block
+        type="submit"
+      />
+    </UForm>
   </UCard>
 </template>
 
