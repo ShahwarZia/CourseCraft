@@ -57,18 +57,34 @@ let columns: TableColumn<bookColumns>[] = [
           ? t('uploaded')
           : statusValue === 'processed'
             ? t('processed')
-            : statusValue ?? '';
+            : statusValue === 'extracted'
+              ? t('extracted')
+              : statusValue === 'chapters_created'
+                ? t('chapters_created')
+                : statusValue === 'concepts_created'
+                  ? t('concepts_created')
+                  : statusValue === 'lessons_created'
+                    ? t('lessons_created')
+                    : (statusValue ?? '');
 
       const color =
         statusValue === 'uploaded'
           ? 'primary'
           : statusValue === 'failed'
             ? 'error'
-            : statusValue === 'processed'
+            : statusValue === 'processed' || statusValue === 'extracted'
+              ? 'neutral'
+              : statusValue === 'chapters_created' ||
+                  statusValue === 'concepts_created' ||
+                  statusValue === 'lessons_created'
               ? 'neutral'
               : 'success';
 
-      return h(UBadge, { class: 'capitalize', variant: 'subtle', color }, () => label);
+      return h(
+        UBadge,
+        { class: 'capitalize', variant: 'subtle', color },
+        () => label
+      );
     },
   },
   {
