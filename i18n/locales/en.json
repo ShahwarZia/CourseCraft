@@ -27,5 +27,9 @@
   "process": "Process",
   "name": "Name",
   "status": "Status",
-  "created_at": "Created at"
+  "created_at": "Created at",
+  "error_deleting_book": "Error deleting book",
+  "book_deleted": "Book deleted",
+  "invalid_storage_path": "Book storage path not found. Check in supabase!",
+  "confirm_delete_book": "Are you sure you want to delete the book entry? This will additionally remove all processed assests (Including Chapters, Concepts and Lessons) for the book."
 }
