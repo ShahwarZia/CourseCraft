@@ -113,13 +113,19 @@ let columns: TableColumn<bookColumns>[] = [
     cell: ({ row }) => {
       const rowId = Number(row.original.id);
       const rowStatus = row.getValue('status') as string | null | undefined;
-
+      const storagePath = row.original.storage_path;
       const isProcessing = processingId.value === rowId;
       const disabled =
         rowStatus !== 'uploaded' ||
         (processingId.value !== null && !isProcessing);
 
       return h(
+        'div',
+        {
+          class: 'flex items-center gap-2',
+        },
+        [
+          h(
         UButton,
         {
           size: 'sm',
@@ -131,6 +137,19 @@ let columns: TableColumn<bookColumns>[] = [
           onClick: () => processBook(rowId),
         },
         undefined
+          ),
+          h(
+            UButton,
+            {
+              size: 'sm',
+              color: 'error',
+              variant: 'outline',
+              icon: 'i-heroicons-trash',
+              onClick: () => deleteBook(rowId, storagePath),
+            },
+            undefined
+          ),
+        ]
       );
     },
   },
