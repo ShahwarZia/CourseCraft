@@ -74,6 +74,7 @@ async function uploadBook() {
       description: t('book_uploaded_successfully'),
       color: 'success',
     });
+    selectedFile.value = undefined; // reset the file input
     emits('book-uploaded');
   } catch (error: any) {
     console.error('Error uploading book:', error);
