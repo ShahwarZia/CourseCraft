@@ -31,7 +31,8 @@ const UButton = resolveComponent('UButton');
 const UBadge = resolveComponent('UBadge');
 
 const { t } = useI18n();
-const db = useSupabaseClient();
+const supabaseClient = useSupabaseClient();
+const toast = useToast();
 
 type bookColumns = {
   created_at: string;
@@ -126,17 +127,17 @@ let columns: TableColumn<bookColumns>[] = [
         },
         [
           h(
-        UButton,
-        {
-          size: 'sm',
-          color: 'primary',
-          variant: 'solid',
-          label: t('process'),
-          loading: isProcessing,
-          disabled,
-          onClick: () => processBook(rowId),
-        },
-        undefined
+            UButton,
+            {
+              size: 'sm',
+              color: 'primary',
+              variant: 'solid',
+              label: t('process'),
+              loading: isProcessing,
+              disabled,
+              onClick: () => processBook(rowId),
+            },
+            undefined
           ),
           h(
             UButton,
@@ -161,7 +162,7 @@ const {
   status,
   refresh,
 } = await useAsyncData('books', async () => {
-  const { data, error } = await db
+  const { data, error } = await supabaseClient
     .from('books')
     .select('*')
     .order('created_at', { ascending: false });
