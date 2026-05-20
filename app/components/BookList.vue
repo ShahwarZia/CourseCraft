@@ -33,6 +33,7 @@ const UBadge = resolveComponent('UBadge');
 const { t } = useI18n();
 const supabaseClient = useSupabaseClient();
 const toast = useToast();
+const router = useRouter();
 
 type bookColumns = {
   created_at: string;
@@ -152,7 +153,7 @@ let columns: TableColumn<bookColumns>[] = [
             },
             undefined
           ),
-          // button to view the book, only enabled if status is 'processed' or later
+          // button to view the book, only enabled if status is 'processed' or later. do not open in a new tab
           h(
             UButton,
             {
@@ -160,15 +161,15 @@ let columns: TableColumn<bookColumns>[] = [
               color: 'neutral',
               variant: 'outline',
               icon: 'i-heroicons-eye',
-              as: 'a',
-              href: `/${rowId}`,
-              target: '_blank',
               disabled:
                 rowStatus !== 'processed' &&
                 rowStatus !== 'extracted' &&
                 rowStatus !== 'chapters_created' &&
                 rowStatus !== 'concepts_created' &&
                 rowStatus !== 'lessons_created',
+              onClick: () => {
+                router.push(`/${rowId}`);
+              },
             },
             undefined
           ),
