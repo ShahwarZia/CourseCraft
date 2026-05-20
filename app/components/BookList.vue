@@ -173,6 +173,101 @@ const {
 // Track which book is currently being processed
 const processingId = ref<number | null>(null);
 
+async function deleteBook(
+  bookId: number,
+  storagePath: string | null | undefined
+) {
+  if (!storagePath) {
+    toast.add({
+      title: t('error_deleting_book'),
+      description: t('invalid_storage_path'),
+      color: 'error',
+    });
+    return;
+  }
+
+  if (!confirm(t('confirm_delete_book'))) return;
+
+  const storagePrefix = storagePath.split('/')[0];
+
+  const artifactBase = `${storagePrefix}/artifacts/${bookId}`;
+
+  const chaptersDir = `${artifactBase}/chapters`;
+  const conceptsDir = `${artifactBase}/learning_objects`;
+  const lessonsDir = `${artifactBase}/lessons`;
+
+  const [chapterError, conceptsError, lessonsError] = await Promise.all([
+    deleteStorageFolderFiles('books', chaptersDir),
+    deleteStorageFolderFiles('books', conceptsDir),
+    deleteStorageFolderFiles('books', lessonsDir),
+  ]);
+
+  // Attempt to delete the file from storage as well
+  const { error: storageError } = await supabaseClient.storage
+    .from('books')
+    .remove([storagePath]);
+
+  // delete the record from the database
+  const { error } = await supabaseClient
+    .from('books')
+    .delete()
+    .eq('storage_path', storagePath);
+
+  if (error || storageError || chapterError || conceptsError || lessonsError) {
+    toast.add({
+      title: t('error_deleting_book'),
+      description:
+        error?.message ||
+        storageError?.message ||
+        chapterError?.message ||
+        conceptsError?.message ||
+        lessonsError?.message ||
+        '',
+      color: 'error',
+    });
+    console.error(
+      'Delete Error:',
+      error || storageError || chapterError || conceptsError || lessonsError
+    );
+  } else {
+    toast.add({
+      title: t('book_deleted'),
+      color: 'success',
+    });
+    refresh();
+  }
+}
+
+async function deleteStorageFolderFiles(bucket: string, folderPath: string) {
+  const { data, error } = await supabaseClient.storage
+    .from(bucket)
+    .list(folderPath);
+
+  if (error) {
+    console.error(`Failed listing ${folderPath}`, error);
+    return error;
+  }
+
+  // Folder empty or doesn't exist
+  if (!data || data.length === 0) {
+    return null;
+  }
+
+  const filePaths = data.map((item) => `${folderPath}/${item.name}`);
+
+  console.log(`Deleting files from ${folderPath}`, filePaths);
+
+  const { error: removeError } = await supabaseClient.storage
+    .from(bucket)
+    .remove(filePaths);
+
+  if (removeError) {
+    console.error(`Failed deleting from ${folderPath}`, removeError);
+  }
+
+  return removeError;
+}
+
 async function processBook(id: number) {
   processingId.value = id;
   console.log(`Processing book with ID: ${id}`);
