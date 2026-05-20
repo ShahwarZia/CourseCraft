@@ -2,12 +2,22 @@ import { Database } from '#build/types/supabase-database';
 import { serverSupabaseClient } from '#supabase/server';
 import { extractText } from 'unpdf';
 import { z } from 'zod';
-import { uploadJsonToStorage, downloadJsonFromStorage } from '../lib/storageJson';
-import { segmentChapters, ChapterBoundarySchema } from '../lib/chapterSegmentation';
+import {
+  uploadJsonToStorage,
+  downloadJsonFromStorage,
+} from '../lib/storageJson';
+import {
+  segmentChapters,
+  ChapterBoundarySchema,
+} from '../lib/chapterSegmentation';
 import { generateJsonWithOllama } from '../lib/llm/ollamaAdapter';
 import { extractConceptsForChapter } from '../lib/bookProcessing/conceptExtraction';
 import { generateExercisesForConcept } from '../lib/bookProcessing/exerciseGeneration';
-import { ConceptSchema, LessonSchema, type Lesson } from '../lib/learningSchemas';
+import {
+  ConceptSchema,
+  LessonSchema,
+  type Lesson,
+} from '../lib/learningSchemas';
 import { randomUUID } from 'node:crypto';
 
 export default defineEventHandler(async (event) => {
@@ -22,7 +32,11 @@ export default defineEventHandler(async (event) => {
     .single();
 
   if (fetchError || !book?.storage_path) {
-    throw createError({ statusCode: 404, statusMessage: 'Book not found' });
+    throw createError({
+      statusCode: 404,
+      statusMessage: 'Book not found',
+      message: fetchError?.message || 'No storage path for book',
+    });
   }
 
   try {
@@ -51,14 +65,16 @@ export default defineEventHandler(async (event) => {
     const conceptsDir = `${artifactBase}/learning_objects`;
     const lessonsDir = `${artifactBase}/lessons`;
 
-    async function setBookStatusAndVerify(status: string) {
+    async function updateBookStatus(status: string) {
       const { data: updatedRows, error: updateError } = await client
         .from('books')
         .update({ status })
         .eq('id', bookId)
         .select('status');
 
-      if (updateError) return { ok: false as const, error: updateError.message };
+      if (updateError)
+        return { ok: false as const, error: updateError.message };
+
       if (!updatedRows || updatedRows.length === 0) {
         return {
           ok: false as const,
@@ -67,28 +83,31 @@ export default defineEventHandler(async (event) => {
         };
       }
 
-      const afterStatus = updatedRows[0]?.status;
-      return { ok: true as const, afterStatus };
+      const updatedStatus = updatedRows[0]?.status;
+      return { ok: true as const, updatedStatus };
     }
 
     // 5) Update the book status to 'extracted' (pipeline step 1)
-    const extractedRes = await setBookStatusAndVerify('extracted');
+    const extractedRes = await updateBookStatus('extracted');
+
     if (!extractedRes.ok) {
       return { success: false, error: extractedRes.error };
     }
 
     // 6) Chapters stage (deterministic heuristics + LLM fallback)
     const chaptersJsonPath = `${chaptersDir}/chapters.json`;
-    let chapters = await downloadJsonFromStorage<{ title: string; startPage: number; endPage: number }[]>(
-      client,
-      'books',
-      chaptersJsonPath,
-    );
+    let chapters = await downloadJsonFromStorage<
+      { title: string; startPage: number; endPage: number }[]
+    >(client, 'books', chaptersJsonPath);
 
     if (!chapters) {
       const llmSegmenter = async (args: {
         pagesText: string[];
-        headingCandidates: Array<{ pageIndex: number; excerpt: string; heading: string }>;
+        headingCandidates: Array<{
+          pageIndex: number;
+          excerpt: string;
+          heading: string;
+        }>;
       }) => {
         const schema = z.array(ChapterBoundarySchema);
         const prompt = [
@@ -126,7 +145,9 @@ export default defineEventHandler(async (event) => {
     // Upload per-chapter artifacts (chapter text blocks)
     await Promise.all(
       chapters.map(async (ch, chapterIndex) => {
-        const chapterText = pagesText.slice(ch.startPage, ch.endPage + 1).join('\n');
+        const chapterText = pagesText
+          .slice(ch.startPage, ch.endPage + 1)
+          .join('\n');
         const chapterPath = `${chaptersDir}/chapter_${chapterIndex}.json`;
         await uploadJsonToStorage(client, 'books', chapterPath, {
           chapterIndex,
@@ -135,10 +156,10 @@ export default defineEventHandler(async (event) => {
           endPage: ch.endPage,
           text: chapterText,
         });
-      }),
+      })
     );
 
-    const chaptersRes = await setBookStatusAndVerify('chapters_created');
+    const chaptersRes = await updateBookStatus('chapters_created');
     if (!chaptersRes.ok) {
       return { success: false, error: chaptersRes.error };
     }
@@ -154,15 +175,21 @@ export default defineEventHandler(async (event) => {
     let conceptsStorage = await downloadJsonFromStorage<ConceptsStorage>(
       client,
       'books',
-      conceptsPath,
+      conceptsPath
     );
 
     if (!conceptsStorage) {
       const conceptsByChapter: unknown[][] = [];
 
-      for (let chapterIndex = 0; chapterIndex < chapters.length; chapterIndex++) {
+      for (
+        let chapterIndex = 0;
+        chapterIndex < chapters.length;
+        chapterIndex++
+      ) {
         const ch = chapters[chapterIndex]!;
-        const chapterText = pagesText.slice(ch.startPage, ch.endPage + 1).join('\n');
+        const chapterText = pagesText
+          .slice(ch.startPage, ch.endPage + 1)
+          .join('\n');
 
         const concepts = await extractConceptsForChapter({
           chapterIndex,
@@ -183,7 +210,7 @@ export default defineEventHandler(async (event) => {
       await uploadJsonToStorage(client, 'books', conceptsPath, conceptsStorage);
     }
 
-    const conceptsRes = await setBookStatusAndVerify('concepts_created');
+    const conceptsRes = await updateBookStatus('concepts_created');
     if (!conceptsRes.ok) {
       return { success: false, error: conceptsRes.error };
     }
@@ -194,18 +221,26 @@ export default defineEventHandler(async (event) => {
       const ch = chapters[chapterIndex]!;
       const lessonPath = `${lessonsDir}/lesson_${chapterIndex}.json`;
 
-      const existingLesson = await downloadJsonFromStorage<Lesson>(client, 'books', lessonPath);
+      const existingLesson = await downloadJsonFromStorage<Lesson>(
+        client,
+        'books',
+        lessonPath
+      );
       if (existingLesson) {
         lessons.push(existingLesson);
         continue;
       }
 
-      const rawConcepts = conceptsStorage!.conceptsByChapter[chapterIndex] ?? [];
+      const rawConcepts =
+        conceptsStorage!.conceptsByChapter[chapterIndex] ?? [];
       const validatedConcepts = ConceptSchema.array().parse(rawConcepts);
 
       const allExercises = [] as any[];
       for (const concept of validatedConcepts) {
-        const exercises = await generateExercisesForConcept({ concept, maxExercises: 3 });
+        const exercises = await generateExercisesForConcept({
+          concept,
+          maxExercises: 3,
+        });
         allExercises.push(...exercises);
       }
 
@@ -225,7 +260,7 @@ export default defineEventHandler(async (event) => {
       lessons.push(lesson);
     }
 
-    const lessonsRes = await setBookStatusAndVerify('lessons_created');
+    const lessonsRes = await updateBookStatus('lessons_created');
     if (!lessonsRes.ok) {
       return { success: false, error: lessonsRes.error };
     }
@@ -234,7 +269,7 @@ export default defineEventHandler(async (event) => {
       success: true,
       preview: fullText.substring(0, 500),
       fullLength: fullText.length,
-      updatedStatus: lessonsRes.afterStatus,
+      updatedStatus: lessonsRes.updatedStatus,
       chapterCount: chapters.length,
     };
   } catch (error: any) {
