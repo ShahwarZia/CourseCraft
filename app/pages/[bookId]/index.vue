@@ -1,53 +1,76 @@
 <template>
-  <div class="flex h-full bg-neutral-50 dark:bg-neutral-950">
-    <!-- 📚 Sidebar -->
-    <USidebar
-      v-model:open="open"
-      variant="inset"
-      :ui="{
-        gap: 'h-[calc(100%-var(--ui-header-height))]',
-        container:
-          'absolute top-(--ui-header-height) bottom-0 h-[calc(100%-var(--ui-header-height))]',
-      }"
-    >
-      <!-- optional header -->
-      <template #header>
-        <div class="flex items-center gap-2 p-2">
-          <UIcon name="i-lucide-book-open" class="size-5" />
-          <span class="font-semibold">Chapters</span>
-        </div>
-      </template>
-
-      <!-- 📖 Navigation Menu -->
-      <UNavigationMenu
-        orientation="vertical"
-        :items="chapterItems"
+  <div
+    class="flex h-full items-center justify-center bg-neutral-50 dark:bg-neutral-950"
+  >
+    <div v-if="activeChapter" class="flex h-full w-full">
+      <!-- 📚 Sidebar -->
+      <USidebar
+        v-model:open="open"
+        variant="inset"
         :ui="{
-          link: 'w-full justify-start gap-2 p-2',
+          gap: 'h-[calc(100%-var(--ui-header-height))]',
+          container:
+            'absolute top-(--ui-header-height) bottom-0 h-[calc(100%-var(--ui-header-height))]',
         }"
-        @select="onSelectChapter"
-      />
-    </USidebar>
-
-    <!-- 📖 Reader -->
-    <div
-      class="flex-1 flex flex-col lg:m-4 lg:ms-0 rounded-xl shadow-sm ring ring-default bg-default"
-    >
-      <UCard v-if="activeChapter" class="overflow-auto">
+      >
+        <!-- optional header -->
         <template #header>
-          <h1 class="text-xl font-bold">
-            {{ activeChapter.title }}
-          </h1>
+          <div class="flex items-center gap-2 p-2">
+            <UIcon name="i-lucide-book-open" class="size-5" />
+            <span class="font-semibold">Chapters</span>
+          </div>
         </template>
 
-        <div class="whitespace-pre-wrap leading-relaxed">
-          {{ activeChapter.text }}
-        </div>
-      </UCard>
+        <!-- 📖 Navigation Menu -->
+        <UNavigationMenu
+          orientation="vertical"
+          :items="chapterItems"
+          :ui="{
+            link: 'w-full justify-start gap-2 p-2',
+          }"
+          @select="onSelectChapter"
+        />
+      </USidebar>
 
-      <UCard v-else>
-        <p>Select a chapter to start reading</p>
-      </UCard>
+      <!-- 📖 Reader -->
+      <div
+        class="flex-1 flex flex-col lg:m-4 lg:ms-0 rounded-xl shadow-sm ring ring-default bg-default"
+      >
+        <UCard
+          class="h-full"
+          :ui="{ body: 'flex flex-1 h-full overflow-auto' }"
+        >
+          <template #header>
+            <h1 class="text-xl font-bold">
+              {{ activeChapter.title }}
+            </h1>
+          </template>
+
+          <div class="whitespace-pre-wrap leading-relaxed flex">
+            {{ activeChapter.text }}
+          </div>
+        </UCard>
+      </div>
+    </div>
+    <div
+      v-else-if="isLoading"
+      class="space-y-2 h-full items-center justify-center flex-col flex w-full max-w-4xl"
+    >
+      <!-- show a loading spinner while chapters are loading -->
+      <div class="flex flex-col items-center justify-center gap-4">
+        <div
+          class="h-20 w-20 rounded-full border-8 border-l-neutral-300 border-neutral-400 border-t-neutral-500 border-r-neutral-600 dark:border-l-primary-300 dark:border-primary-400 dark:border-t-primary-500 dark:border-r-primary-600 animate-spin"
+        ></div>
+        <p>Loading chapters…</p>
+      </div>
+    </div>
+    <div
+      v-else
+      class="space-y-2 h-full items-center justify-center flex-col flex w-full max-w-4xl"
+    >
+      <p class="text-center text-neutral">
+        No chapters available for this book.
+      </p>
     </div>
   </div>
 </template>
@@ -64,7 +87,8 @@ const route = useRoute();
 const bookId = Number(route.params.bookId);
 
 const bookArtifacts = ref<any[]>([]);
-const selectedChapterIndex = ref<number | null>(0);
+const selectedChapterIndex = ref<number | null>(null);
+const isLoading = ref(true);
 
 const chapterItems = computed<NavigationMenuItem[]>(() => {
   return bookArtifacts.value.map((chapter) => ({
@@ -119,12 +143,14 @@ async function fetchBookArtifacts() {
   return chapters.filter(Boolean);
 }
 
-onMounted(async () => {
+async function loadChapters() {
+  isLoading.value = true;
   bookArtifacts.value = (await fetchBookArtifacts()).filter(
     (artifact) => artifact.title
   );
+  selectedChapterIndex.value = bookArtifacts.value?.[0]?.chapterIndex ?? null;
+  isLoading.value = false;
+}
 
-  // default select first chapter
-  selectedChapterIndex.value = bookArtifacts.value?.[0]?.chapterIndex ?? 0;
-});
+onMounted(loadChapters);
 </script>
