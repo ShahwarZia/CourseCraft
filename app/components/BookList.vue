@@ -126,6 +126,7 @@ let columns: TableColumn<bookColumns>[] = [
           class: 'flex items-center gap-2',
         },
         [
+          // button to trigger processing the book, only enabled if status is 'uploaded'
           h(
             UButton,
             {
@@ -139,6 +140,7 @@ let columns: TableColumn<bookColumns>[] = [
             },
             undefined
           ),
+          // button to delete the book, always enabled
           h(
             UButton,
             {
@@ -147,6 +149,26 @@ let columns: TableColumn<bookColumns>[] = [
               variant: 'outline',
               icon: 'i-heroicons-trash',
               onClick: () => deleteBook(rowId, storagePath),
+            },
+            undefined
+          ),
+          // button to view the book, only enabled if status is 'processed' or later
+          h(
+            UButton,
+            {
+              size: 'sm',
+              color: 'neutral',
+              variant: 'outline',
+              icon: 'i-heroicons-eye',
+              as: 'a',
+              href: `/${rowId}`,
+              target: '_blank',
+              disabled:
+                rowStatus !== 'processed' &&
+                rowStatus !== 'extracted' &&
+                rowStatus !== 'chapters_created' &&
+                rowStatus !== 'concepts_created' &&
+                rowStatus !== 'lessons_created',
             },
             undefined
           ),
