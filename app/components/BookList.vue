@@ -46,6 +46,18 @@ let columns: TableColumn<bookColumns>[] = [
   {
     header: t('name'),
     accessorKey: 'name',
+    // restrict cell max width and truncate overflow
+    cell: ({ row }) => {
+      const v = row.original.name;
+      return h(
+        'div',
+        {
+          class:
+            'max-w-xs truncate overflow-hidden text-ellipsis whitespace-nowrap',
+        },
+        v || ''
+      );
+    },
   },
   {
     header: t('status'),
