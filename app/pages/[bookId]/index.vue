@@ -2,8 +2,30 @@
   <div
     class="flex h-full items-center justify-center bg-neutral-50 dark:bg-neutral-950"
   >
-    <div v-if="activeChapter" class="flex h-full w-full">
-      <!-- 📚 Sidebar -->
+    <!-- Loading -->
+    <div
+      v-if="isLoading"
+      class="flex h-full w-full flex-col items-center justify-center gap-4"
+    >
+      <div
+        class="h-20 w-20 animate-spin rounded-full border-8 border-l-neutral-300 border-neutral-400 border-r-neutral-600 border-t-neutral-500 dark:border-l-primary-300 dark:border-primary-400 dark:border-r-primary-600 dark:border-t-primary-500"
+      />
+      <p>Loading chapters…</p>
+    </div>
+
+    <!-- No Chapters -->
+    <div
+      v-else-if="!activeChapter"
+      class="flex h-full w-full flex-col items-center justify-center"
+    >
+      <p class="text-center text-neutral">
+        No chapters available for this book.
+      </p>
+    </div>
+
+    <!-- Reader -->
+    <div v-else class="flex h-full w-full">
+      <!-- Sidebar -->
       <USidebar
         v-model:open="open"
         variant="inset"
@@ -13,7 +35,6 @@
             'absolute top-(--ui-header-height) bottom-0 h-[calc(100%-var(--ui-header-height))]',
         }"
       >
-        <!-- optional header -->
         <template #header>
           <div class="flex items-center gap-2 p-2">
             <UIcon name="i-lucide-book-open" class="size-5" />
@@ -21,21 +42,17 @@
           </div>
         </template>
 
-        <!-- 📖 Navigation Menu -->
         <UNavigationMenu
           orientation="vertical"
           :items="chapterItems"
           :ui="{
             link: 'w-full justify-start gap-2 p-2',
           }"
-          @select="onSelectChapter"
         />
       </USidebar>
 
-      <!-- 📖 Reader -->
-      <div
-        class="flex-1 flex flex-col lg:m-4 lg:ms-0 rounded-xl shadow-sm ring ring-default bg-default"
-      >
+      <!-- PDF Viewer -->
+      <div class="mt-4 flex flex-1 flex-col">
         <UCard
           class="h-full"
           :ui="{ body: 'flex flex-1 h-full overflow-auto' }"
@@ -46,31 +63,14 @@
             </h1>
           </template>
 
-          <div class="whitespace-pre-wrap leading-relaxed flex">
-            {{ activeChapter.text }}
-          </div>
+          <PdfChapterViewer
+            :key="`${activeChapter.chapterIndex}-${activeChapter.startPage}-${activeChapter.endPage}`"
+            :pdf-url="pdfUrl"
+            :start-page="activeChapter.startPage + 1"
+            :end-page="activeChapter.endPage"
+          />
         </UCard>
       </div>
-    </div>
-    <div
-      v-else-if="isLoading"
-      class="space-y-2 h-full items-center justify-center flex-col flex w-full max-w-4xl"
-    >
-      <!-- show a loading spinner while chapters are loading -->
-      <div class="flex flex-col items-center justify-center gap-4">
-        <div
-          class="h-20 w-20 rounded-full border-8 border-l-neutral-300 border-neutral-400 border-t-neutral-500 border-r-neutral-600 dark:border-l-primary-300 dark:border-primary-400 dark:border-t-primary-500 dark:border-r-primary-600 animate-spin"
-        ></div>
-        <p>Loading chapters…</p>
-      </div>
-    </div>
-    <div
-      v-else
-      class="space-y-2 h-full items-center justify-center flex-col flex w-full max-w-4xl"
-    >
-      <p class="text-center text-neutral">
-        No chapters available for this book.
-      </p>
     </div>
   </div>
 </template>
@@ -80,77 +80,102 @@ import type { NavigationMenuItem } from '@nuxt/ui';
 
 const open = ref(true);
 
-const supabaseClient = useSupabaseClient();
+const supabase = useSupabaseClient();
 const user = useSupabaseUser();
 const route = useRoute();
 
 const bookId = Number(route.params.bookId);
 
-const bookArtifacts = ref<any[]>([]);
-const selectedChapterIndex = ref<number | null>(null);
 const isLoading = ref(true);
 
-const chapterItems = computed<NavigationMenuItem[]>(() => {
-  return bookArtifacts.value.map((chapter) => ({
+const pdfUrl = ref<string>('');
+
+const chapters = ref<any[]>([]);
+const selectedChapterIndex = ref<number | null>(null);
+
+const activeChapter = computed(() =>
+  chapters.value.find(
+    (chapter) => chapter.chapterIndex === selectedChapterIndex.value
+  )
+);
+
+const chapterItems = computed<NavigationMenuItem[]>(() =>
+  chapters.value.map((chapter) => ({
     label: chapter.title,
     icon: 'i-lucide-book',
     active: selectedChapterIndex.value === chapter.chapterIndex,
     onSelect: () => {
       selectedChapterIndex.value = chapter.chapterIndex;
     },
-  }));
-});
+  }))
+);
 
-const activeChapter = computed(() => {
-  return bookArtifacts.value.find(
-    (c) => c.chapterIndex === selectedChapterIndex.value
-  );
-});
+async function loadBookPdf() {
+  const { data: book, error } = await supabase
+    .from('books')
+    .select('storage_path')
+    .eq('id', bookId)
+    .single();
 
-function onSelectChapter(item: NavigationMenuItem) {
-  const chapter = bookArtifacts.value.find((c) => c.title === item.label);
-  if (!chapter) return;
-  selectedChapterIndex.value = chapter.chapterIndex;
+  if (error || !book?.storage_path) {
+    console.error('Failed to load book pdf', error);
+    return;
+  }
+
+  const { data } = await supabase.storage
+    .from('books')
+    .createSignedUrl(book.storage_path, 3600);
+
+  pdfUrl.value = data?.signedUrl ?? '';
 }
-async function fetchBookArtifacts() {
+
+async function loadChapters() {
   const basePath = `${user.value?.email}/artifacts/${bookId}/chapters`;
 
-  const { data: files, error } = await supabaseClient.storage
+  const { data: files, error } = await supabase.storage
     .from('books')
     .list(basePath, {
       limit: 100,
       offset: 0,
-      sortBy: { column: 'name', order: 'asc' },
+      sortBy: {
+        column: 'name',
+        order: 'asc',
+      },
     });
 
-  if (error || !files) return [];
+  if (error || !files) {
+    console.error('Failed to load chapter files', error);
+    return;
+  }
 
-  const chapters = await Promise.all(
+  const loadedChapters = await Promise.all(
     files
-      .filter((f) => f.name.endsWith('.json'))
+      .filter((file) => file.name.endsWith('.json'))
       .map(async (file) => {
-        const { data, error } = await supabaseClient.storage
+        const { data, error } = await supabase.storage
           .from('books')
           .download(`${basePath}/${file.name}`);
 
         if (error || !data) return null;
 
         const text = await data.text();
+
         return JSON.parse(text);
       })
   );
 
-  return chapters.filter(Boolean);
+  chapters.value = loadedChapters.filter((chapter) => chapter?.title);
+
+  selectedChapterIndex.value = chapters.value?.[0]?.chapterIndex ?? null;
 }
 
-async function loadChapters() {
+async function init() {
   isLoading.value = true;
-  bookArtifacts.value = (await fetchBookArtifacts()).filter(
-    (artifact) => artifact.title
-  );
-  selectedChapterIndex.value = bookArtifacts.value?.[0]?.chapterIndex ?? null;
+
+  await Promise.all([loadBookPdf(), loadChapters()]);
+
   isLoading.value = false;
 }
 
-onMounted(loadChapters);
+onMounted(init);
 </script>
