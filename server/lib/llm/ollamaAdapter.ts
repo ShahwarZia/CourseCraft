@@ -13,7 +13,7 @@ async function callOllama(
   opts: OllamaGenerateOptions
 ): Promise<string> {
   const url = opts.url ?? process.env.OLLAMA_URL ?? 'http://localhost:11434';
-  const model = opts.model ?? process.env.OLLAMA_MODEL ?? 'llama3.2:1b';
+  const model = opts.model ?? process.env.OLLAMA_MODEL ?? 'qwen2:7b';
 
   const res = await fetch(`${url}/api/generate`, {
     method: 'POST',
