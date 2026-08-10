@@ -2,8 +2,8 @@
   <div class="flex flex-col gap-6 w-full overflow-auto p-6 2xl:px-28">
     <canvas
       v-for="page in renderedPages"
-      :key="page.pageNumber"
-      :ref="(el) => registerCanvas(el, page.pageNumber)"
+      :key="page"
+      :ref="(el) => registerCanvas(el, page)"
       class="shadow-lg rounded bg-accented"
     />
   </div>
@@ -18,20 +18,19 @@ const props = defineProps<{
   endPage: number;
 }>();
 
+const canvases = new Map<number, HTMLCanvasElement>();
+let pdfDoc: pdfjsLib.PDFDocumentProxy | null = null;
+
 const renderedPages = computed(() => {
   const pages = [];
 
   for (let i = props.startPage; i <= props.endPage; i++) {
-    pages.push({
-      pageNumber: i,
-    });
+    pages.push(i);
   }
 
   return pages;
 });
 
-const canvases = new Map<number, HTMLCanvasElement>();
-let pdfDoc: pdfjsLib.PDFDocumentProxy | null = null;
 function registerCanvas(
   el: Element | ComponentPublicInstance | null,
   pageNumber: number
