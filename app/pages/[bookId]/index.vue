@@ -53,23 +53,36 @@
 
       <!-- PDF Viewer -->
       <div class="mt-4 flex flex-1 flex-col">
-        <UCard
-          class="h-full"
-          :ui="{ body: 'flex flex-1 h-full overflow-auto' }"
-        >
-          <template #header>
-            <h1 class="text-xl font-bold">
-              {{ activeChapter.title }}
-            </h1>
-          </template>
-
-          <PdfChapterViewer
-            :key="`${activeChapter.chapterIndex}-${activeChapter.startPage}-${activeChapter.endPage}`"
-            :pdf-url="pdfUrl"
-            :start-page="activeChapter.startPage + 1"
-            :end-page="activeChapter.endPage"
-          />
-        </UCard>
+        <div class="flex overflow-hidden">
+          <UCard
+            class="h-full"
+            :ui="{ body: 'flex flex-1 max-h-full overflow-auto' }"
+          >
+            <template #header>
+              <h1 class="text-xl font-bold">
+                {{ activeChapter.title }}
+              </h1>
+            </template>
+            <PdfChapterViewer
+              :key="`${activeChapter.chapterIndex}-${activeChapter.startPage}-${activeChapter.endPage}`"
+              :pdf-url="pdfUrl"
+              :start-page="activeChapter.startPage + 1"
+              :end-page="activeChapter.endPage"
+            />
+          </UCard>
+          <UCard class="h-full" :ui="{ body: 'w-100  shrink-0' }">
+            <template #header>
+              <h1 class="text-xl font-bold">
+                {{ activeChapter.title }}
+              </h1>
+            </template>
+            <!-- LEFT -->
+            <LLMChat
+              :book-id="bookId"
+              :chapter-index="activeChapter.chapterIndex"
+            />
+          </UCard>
+        </div>
       </div>
     </div>
   </div>
