@@ -36,7 +36,6 @@ function normalizeText(s: string) {
 function extractHeadingFromLine(
   line: string
 ): { heading: string; title: string } | null {
-  console.log('extractHeadingFromLine', line);
   const lineNorm = normalizeText(line);
   if (!lineNorm) return null;
 
