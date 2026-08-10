@@ -8,7 +8,10 @@ type OllamaGenerateOptions = {
   maxRetries?: number;
 };
 
-async function callOllama(prompt: string, opts: OllamaGenerateOptions): Promise<string> {
+async function callOllama(
+  prompt: string,
+  opts: OllamaGenerateOptions
+): Promise<string> {
   const url = opts.url ?? process.env.OLLAMA_URL ?? 'http://localhost:11434';
   const model = opts.model ?? process.env.OLLAMA_MODEL ?? 'llama3.2:1b';
 
@@ -25,7 +28,9 @@ async function callOllama(prompt: string, opts: OllamaGenerateOptions): Promise<
 
   if (!res.ok) {
     const txt = await res.text().catch(() => '');
-    throw new Error(`Ollama request failed: ${res.status} ${res.statusText}. ${txt}`.trim());
+    throw new Error(
+      `Ollama request failed: ${res.status} ${res.statusText}. ${txt}`.trim()
+    );
   }
 
   const json = (await res.json()) as { response?: string; error?: string };
@@ -44,7 +49,7 @@ type GenerateJsonArgs<TSchema extends ZodTypeAny> = {
 };
 
 export async function generateJsonWithOllama<TSchema extends ZodTypeAny>(
-  args: GenerateJsonArgs<TSchema>,
+  args: GenerateJsonArgs<TSchema>
 ): Promise<import('zod').infer<TSchema>> {
   const maxRetries = args.maxRetries ?? 2;
 
@@ -59,13 +64,19 @@ export async function generateJsonWithOllama<TSchema extends ZodTypeAny>(
       attempt === 0
         ? `${args.prompt}\n\n${strict}`
         : `${args.prompt}\n\nThe previous output was invalid or did not match the expected JSON shape.\nError: ${String(
-            lastError ?? 'unknown error',
+            lastError ?? 'unknown error'
           )}\n\n${strict}\n\nNow output corrected JSON only.`;
 
     const raw = await callOllama(prompt, args.llmOptions ?? {});
 
+    // console.log('RAW OLLAMA OUTPUT');
+    // console.log(raw);
+
     try {
-      return validateWithSchema(args.schema, raw) as import('zod').infer<TSchema>;
+      return validateWithSchema(
+        args.schema,
+        raw
+      ) as import('zod').infer<TSchema>;
     } catch (err) {
       lastError = err;
       if (attempt === maxRetries) {
@@ -77,4 +88,3 @@ export async function generateJsonWithOllama<TSchema extends ZodTypeAny>(
   // Unreachable (loop either returns or throws)
   throw lastError ?? new Error('Failed to generate JSON');
 }
-
