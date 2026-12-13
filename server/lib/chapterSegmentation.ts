@@ -100,7 +100,7 @@ export async function segmentChapters(
       const startPage = c.pageIndex;
       const endPage =
         idx < uniqueCandidates.length - 1
-          ? (uniqueCandidates[idx + 1]?.pageIndex ?? 0 - 1)
+          ? (uniqueCandidates[idx + 1]?.pageIndex ?? 0) - 1
           : pagesText.length - 1;
 
       // Try to recover title from the candidate string after ":"
