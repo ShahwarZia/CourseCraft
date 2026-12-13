@@ -3,7 +3,10 @@
 // Baseline measurement of MCQ generation through the app's own code
 // (prompt, schema, retry loop). Runs outside Nuxt:
 //
-//   pnpm measure:mcq [pdfPath] [--models a,b,c] [--limit N]
+//   pnpm measure:mcq [pdfPath] [--models a,b,c] [--limit N] [--passages N]
+//
+// One MCQ per passage, like the app (generateMcq picks one passage per click).
+// Passages are spread evenly over each chapter, so runs are comparable.
 //
 // Requests run strictly one after another: the CPU is the bottleneck and
 // parallel calls would distort the timings.
@@ -22,12 +25,14 @@ import {
   MCQ_STRICT_JSON_INSTRUCTION,
 } from '../server/services/flashcards/buildMcqPrompt';
 import { McqSchema } from '../server/services/flashcards/schemas';
+import { splitIntoPassages, spreadIndices } from '../server/services/flashcards/passages';
 import { buildChapterContext } from '../server/services/rag/contextBuilder';
 
 const DEFAULT_MODELS = ['qwen3.5:4b', 'llama3.2:3b', 'granite4.1:3b'];
 const BOOKS_DIR = 'data/books';
 const RESULTS_DIR = 'data/results';
 const MAX_RETRIES = 2;
+const DEFAULT_PASSAGES_PER_CHAPTER = 3;
 
 type Chapter = {
   index: number;
@@ -48,6 +53,7 @@ function parseCli() {
     options: {
       models: { type: 'string' },
       limit: { type: 'string' },
+      passages: { type: 'string' },
     },
   });
 
@@ -68,7 +74,14 @@ function parseCli() {
     }
   }
 
-  return { pdfPath: positionals[0] ?? findDefaultPdf(), models, limit };
+  const passagesPerChapter = values.passages
+    ? Number(values.passages)
+    : DEFAULT_PASSAGES_PER_CHAPTER;
+  if (!Number.isInteger(passagesPerChapter) || passagesPerChapter < 1) {
+    throw new Error(`--passages must be a positive integer, got: ${values.passages}`);
+  }
+
+  return { pdfPath: positionals[0] ?? findDefaultPdf(), models, limit, passagesPerChapter };
 }
 
 function findDefaultPdf(): string {
@@ -146,7 +159,7 @@ function summarize(results: ChapterResult[]) {
 }
 
 async function main() {
-  const { pdfPath, models, limit } = parseCli();
+  const { pdfPath, models, limit, passagesPerChapter } = parseCli();
   const url = process.env.OLLAMA_URL ?? 'http://127.0.0.1:11434';
 
   console.log(`PDF: ${pdfPath}`);
@@ -158,11 +171,23 @@ async function main() {
       title: c.title,
       pages: `${c.startPage}-${c.endPage}`,
       characters: c.text.length,
+      passages: splitIntoPassages(c.text).length,
     }))
   );
 
   const chapters = limit ? allChapters.slice(0, limit) : allChapters;
   if (limit) console.log(`Pilot run: first ${chapters.length} chapter(s).`);
+
+  // One MCQ per selected passage, the same passages for every model.
+  const items = chapters.flatMap((ch) => {
+    const passages = splitIntoPassages(ch.text);
+    return spreadIndices(passages.length, passagesPerChapter).map((passageIndex) => ({
+      ch,
+      passageIndex,
+      passage: passages[passageIndex]!,
+    }));
+  });
+  console.log(`${items.length} MCQ(s) per model (${passagesPerChapter} passage(s) per chapter).`);
 
   mkdirSync(RESULTS_DIR, { recursive: true });
   const stamp = new Date().toISOString().replace(/[:.]/g, '-');
@@ -179,12 +204,14 @@ async function main() {
       console.log('warm-up (loading model)...');
       await ollamaControl(url, { model });
 
-      for (const ch of chapters) {
+      for (const { ch, passageIndex, passage } of items) {
         const base = {
           model,
           chapterIndex: ch.index,
           title: ch.title,
           chapterChars: ch.text.length,
+          passageIndex,
+          passageChars: passage.length,
         };
         const attempts: AttemptInfo[] = [];
         let ok = false;
@@ -192,7 +219,7 @@ async function main() {
         try {
           await generateJsonWithOllama({
             schema: McqSchema,
-            prompt: buildMcqPrompt(buildChapterContext({ title: ch.title, text: ch.text })),
+            prompt: buildMcqPrompt(buildChapterContext({ title: ch.title, text: passage })),
             maxRetries: MAX_RETRIES,
             strictJsonInstruction: MCQ_STRICT_JSON_INSTRUCTION,
             llmOptions: { model, url },
@@ -217,7 +244,7 @@ async function main() {
         results.push({ ok, attempts });
         const secs = attempts.reduce((s, a) => s + a.durationMs, 0) / 1000;
         console.log(
-          `[${model}] ch ${ch.index} "${ch.title}": ${ok ? 'ok' : 'FAIL'}, ` +
+          `[${model}] ch ${ch.index} "${ch.title}" passage ${passageIndex}: ${ok ? 'ok' : 'FAIL'}, ` +
             `${attempts.length} attempt(s), ${secs.toFixed(1)} s`
         );
       }
