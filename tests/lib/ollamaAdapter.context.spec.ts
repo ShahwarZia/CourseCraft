@@ -7,6 +7,7 @@ import {
   resolveNumCtx,
   schemaToFormat,
 } from '../../server/lib/llm/ollamaAdapter'
+import { McqSchema } from '../../server/services/flashcards/schemas'
 
 const AnswerSchema = z.object({ answer: z.string() })
 
@@ -151,5 +152,21 @@ describe('Fix 2: Ollama format and think', () => {
 
     expect(sentBody(fetchMock, 0)).not.toHaveProperty('think')
     expect(sentBody(fetchMock, 1).think).toBe(false)
+  })
+})
+
+describe('content checks inside the retry loop', () => {
+  it('retries with the message when the JSON fits the format but options repeat', async () => {
+    const duplicate =
+      '{"question":"q","options":{"A":"x","B":"X","C":"y","D":"z"},"correctAnswer":"A"}'
+    const valid =
+      '{"question":"q","options":{"A":"w","B":"x","C":"y","D":"z"},"correctAnswer":"A"}'
+    const fetchMock = mockOllama({ response: duplicate }, { response: valid })
+
+    const mcq = await generateJsonWithOllama({ schema: McqSchema, prompt: 'p' })
+
+    expect(fetchMock).toHaveBeenCalledTimes(2)
+    expect(sentBody(fetchMock, 1).prompt).toContain('four different answers')
+    expect(mcq.options.A).toBe('w')
   })
 })
