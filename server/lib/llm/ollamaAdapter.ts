@@ -6,7 +6,36 @@ type OllamaGenerateOptions = {
   url?: string;
   temperature?: number;
   maxRetries?: number;
+  // Context window in tokens. Ollama keeps half of it free for the answer:
+  // a prompt longer than numCtx / 2 is cut from the front, silently.
+  numCtx?: number;
 };
+
+// Ollama's default is 4096, which allowed only 2,050 prompt tokens; the MCQ
+// prompt was 5,773 tokens and lost its instructions.
+export const DEFAULT_NUM_CTX = 8192;
+
+/**
+ * The num_ctx to use: the caller's value, else OLLAMA_NUM_CTX, else the default.
+ * Reads the environment itself, so no caller can forget to pass it.
+ */
+export function resolveNumCtx(explicit?: number): number {
+  if (explicit !== undefined) return explicit;
+  const envValue = process.env.OLLAMA_NUM_CTX;
+  if (envValue === undefined || envValue === '') return DEFAULT_NUM_CTX;
+  const parsed = Number(envValue);
+  if (!Number.isInteger(parsed) || parsed <= 0) {
+    throw new Error(
+      `OLLAMA_NUM_CTX must be a positive integer, got "${envValue}"`
+    );
+  }
+  return parsed;
+}
+
+/** Largest prompt (in tokens) Ollama keeps uncut for a given num_ctx. */
+export function promptTokenLimit(numCtx: number): number {
+  return Math.floor(numCtx / 2) + 2;
+}
 
 type OllamaCallResult = {
   response: string;
@@ -35,6 +64,7 @@ async function callOllama(
 ): Promise<OllamaCallResult> {
   const url = opts.url ?? process.env.OLLAMA_URL ?? 'http://localhost:11434';
   const model = opts.model ?? process.env.OLLAMA_MODEL ?? 'qwen2:7b';
+  const numCtx = resolveNumCtx(opts.numCtx);
 
   const res = await fetch(`${url}/api/generate`, {
     method: 'POST',
@@ -43,7 +73,7 @@ async function callOllama(
       model,
       prompt,
       stream: false,
-      options: { temperature: opts.temperature ?? 0.2 },
+      options: { temperature: opts.temperature ?? 0.2, num_ctx: numCtx },
     }),
   });
 
@@ -62,6 +92,16 @@ async function callOllama(
   };
   if (json.error) throw new Error(`Ollama error: ${json.error}`);
   if (!json.response) throw new Error('Ollama returned empty response');
+  if (
+    json.prompt_eval_count !== undefined &&
+    json.prompt_eval_count >= promptTokenLimit(numCtx)
+  ) {
+    // Ollama does not report truncation in the response; this count is the sign.
+    console.warn(
+      `Ollama probably cut the prompt: ${json.prompt_eval_count} prompt tokens ` +
+        `reached the limit for num_ctx ${numCtx}. Shorten the prompt or raise num_ctx.`
+    );
+  }
   return {
     response: json.response,
     promptTokens: json.prompt_eval_count,

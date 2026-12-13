@@ -112,7 +112,10 @@ describe('generateJsonWithOllama onAttempt', () => {
     expect(infos[0]!.durationMs).toBeGreaterThanOrEqual(0)
   })
 
-  it('does not add anything to the request body', async () => {
+  // Guards the request body against accidental changes. The hook itself adds
+  // nothing; num_ctx is there on purpose since Fix 0 (prompt truncation).
+  it('sends only the expected request fields', async () => {
+    vi.stubEnv('OLLAMA_NUM_CTX', '')
     const fetchMock = mockFetch([{ response: '{"answer":"42"}' }])
 
     await run(() => {})
@@ -123,6 +126,7 @@ describe('generateJsonWithOllama onAttempt', () => {
     expect(Object.keys(body).sort()).toEqual(
       ['model', 'options', 'prompt', 'stream'],
     )
-    expect(body.options).toEqual({ temperature: 0.2 })
+    expect(body.options).toEqual({ temperature: 0.2, num_ctx: 8192 })
+    vi.unstubAllEnvs()
   })
 })
