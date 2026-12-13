@@ -1,4 +1,4 @@
-import type { ZodTypeAny } from 'zod';
+import { ZodError, type ZodTypeAny } from 'zod';
 import { validateWithSchema } from '../llmOutputValidation';
 
 type OllamaGenerateOptions = {
@@ -8,10 +8,31 @@ type OllamaGenerateOptions = {
   maxRetries?: number;
 };
 
+type OllamaCallResult = {
+  response: string;
+  promptTokens?: number;
+  outputTokens?: number;
+};
+
+export type AttemptInfo = {
+  /** 0-based attempt index. */
+  attempt: number;
+  ok: boolean;
+  /** 'parse' for JSON.parse errors, 'schema' for Zod errors. Absent when ok. */
+  errorKind?: 'parse' | 'schema';
+  errorMessage?: string;
+  /** Time spent in the Ollama call only. */
+  durationMs: number;
+  promptTokens?: number;
+  outputTokens?: number;
+  /** The model's raw text. */
+  raw: string;
+};
+
 async function callOllama(
   prompt: string,
   opts: OllamaGenerateOptions
-): Promise<string> {
+): Promise<OllamaCallResult> {
   const url = opts.url ?? process.env.OLLAMA_URL ?? 'http://localhost:11434';
   const model = opts.model ?? process.env.OLLAMA_MODEL ?? 'qwen2:7b';
 
@@ -33,10 +54,25 @@ async function callOllama(
     );
   }
 
-  const json = (await res.json()) as { response?: string; error?: string };
+  const json = (await res.json()) as {
+    response?: string;
+    error?: string;
+    prompt_eval_count?: number;
+    eval_count?: number;
+  };
   if (json.error) throw new Error(`Ollama error: ${json.error}`);
   if (!json.response) throw new Error('Ollama returned empty response');
-  return json.response;
+  return {
+    response: json.response,
+    promptTokens: json.prompt_eval_count,
+    outputTokens: json.eval_count,
+  };
+}
+
+function classifyError(err: unknown): AttemptInfo['errorKind'] {
+  if (err instanceof ZodError) return 'schema';
+  if (err instanceof SyntaxError) return 'parse';
+  return undefined;
 }
 
 type GenerateJsonArgs<TSchema extends ZodTypeAny> = {
@@ -46,6 +82,8 @@ type GenerateJsonArgs<TSchema extends ZodTypeAny> = {
   strictJsonInstruction?: string;
   maxRetries?: number;
   llmOptions?: Omit<OllamaGenerateOptions, 'maxRetries'>;
+  /** Measurement hook, called after every attempt that got a model response. */
+  onAttempt?: (info: AttemptInfo) => void;
 };
 
 export async function generateJsonWithOllama<TSchema extends ZodTypeAny>(
@@ -67,21 +105,52 @@ export async function generateJsonWithOllama<TSchema extends ZodTypeAny>(
             lastError ?? 'unknown error'
           )}\n\n${strict}\n\nNow output corrected JSON only.`;
 
-    const raw = await callOllama(prompt, args.llmOptions ?? {});
+    const startedAt = performance.now();
+    const call = await callOllama(prompt, args.llmOptions ?? {});
+    const durationMs = performance.now() - startedAt;
+    const raw = call.response;
 
     // console.log('RAW OLLAMA OUTPUT');
     // console.log(raw);
 
+    let ok = false;
+    let value: import('zod').infer<TSchema> | undefined;
+    let error: unknown;
     try {
-      return validateWithSchema(
+      value = validateWithSchema(
         args.schema,
         raw
       ) as import('zod').infer<TSchema>;
+      ok = true;
     } catch (err) {
-      lastError = err;
-      if (attempt === maxRetries) {
-        throw err;
-      }
+      error = err;
+    }
+
+    // Called outside the try so a throwing callback is never treated as a
+    // validation error (which would trigger a retry).
+    if (args.onAttempt) {
+      args.onAttempt({
+        attempt,
+        ok,
+        errorKind: ok ? undefined : classifyError(error),
+        errorMessage: ok
+          ? undefined
+          : error instanceof Error
+            ? error.message
+            : String(error),
+        durationMs,
+        promptTokens: call.promptTokens,
+        outputTokens: call.outputTokens,
+        raw,
+      });
+    }
+
+    if (ok) {
+      return value as import('zod').infer<TSchema>;
+    }
+    lastError = error;
+    if (attempt === maxRetries) {
+      throw error;
     }
   }
 
