@@ -5,6 +5,7 @@ import {
   generateJsonWithOllama,
   promptTokenLimit,
   resolveNumCtx,
+  schemaToFormat,
 } from '../../server/lib/llm/ollamaAdapter'
 
 const AnswerSchema = z.object({ answer: z.string() })
@@ -104,5 +105,51 @@ describe('Fix 0: context window (num_ctx)', () => {
     await generateJsonWithOllama({ schema: AnswerSchema, prompt: 'p' })
 
     expect(warn).not.toHaveBeenCalled()
+  })
+})
+
+describe('Fix 2: Ollama format and think', () => {
+  it('sends the schema as format, without the $schema draft line', async () => {
+    const fetchMock = mockOllama({ response: '{"answer":"x"}' })
+
+    await generateJsonWithOllama({ schema: AnswerSchema, prompt: 'p' })
+
+    const body = sentBody(fetchMock)
+    expect(body.format).toEqual(schemaToFormat(AnswerSchema))
+    expect(body.format.properties.answer).toEqual({ type: 'string' })
+    expect(body.format.required).toEqual(['answer'])
+    expect(body.format.$schema).toBeUndefined()
+  })
+
+  it('describes the input shape: fields with defaults stay optional', () => {
+    const WithDefault = z.object({ id: z.string().default('x'), t: z.string() })
+
+    expect(schemaToFormat(WithDefault).required).toEqual(['t'])
+  })
+
+  it('sends no format when structuredOutput is false', async () => {
+    const fetchMock = mockOllama({ response: '{"answer":"x"}' })
+
+    await generateJsonWithOllama({
+      schema: AnswerSchema,
+      prompt: 'p',
+      structuredOutput: false,
+    })
+
+    expect(sentBody(fetchMock)).not.toHaveProperty('format')
+  })
+
+  it('sends think only when it is set', async () => {
+    const fetchMock = mockOllama({ response: '{"answer":"x"}' }, { response: '{"answer":"y"}' })
+
+    await generateJsonWithOllama({ schema: AnswerSchema, prompt: 'p' })
+    await generateJsonWithOllama({
+      schema: AnswerSchema,
+      prompt: 'p',
+      llmOptions: { think: false },
+    })
+
+    expect(sentBody(fetchMock, 0)).not.toHaveProperty('think')
+    expect(sentBody(fetchMock, 1).think).toBe(false)
   })
 })

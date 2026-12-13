@@ -1,4 +1,4 @@
-import { ZodError, type ZodTypeAny } from 'zod';
+import { z, ZodError, type ZodTypeAny } from 'zod';
 import { validateWithSchema } from '../llmOutputValidation';
 
 type OllamaGenerateOptions = {
@@ -9,7 +9,22 @@ type OllamaGenerateOptions = {
   // Context window in tokens. Ollama keeps half of it free for the answer:
   // a prompt longer than numCtx / 2 is cut from the front, silently.
   numCtx?: number;
+  // Only sent when set; otherwise the model's default applies. For thinking
+  // models (qwen3.5) false skips the thinking step, which is slow on a CPU.
+  think?: boolean;
 };
+
+// Ollama's `format` takes a JSON Schema and only lets the model write tokens
+// that fit it (constrained decoding). Input mode: what the model has to send,
+// so fields with defaults stay optional. Refinements (e.g. distinct options)
+// cannot be expressed in JSON Schema; Zod still checks them afterwards.
+export function schemaToFormat(schema: ZodTypeAny): Record<string, unknown> {
+  const { $schema: _draft, ...format } = z.toJSONSchema(schema, {
+    io: 'input',
+    unrepresentable: 'any',
+  });
+  return format;
+}
 
 // Ollama's default is 4096, which allowed only 2,050 prompt tokens; the MCQ
 // prompt was 5,773 tokens and lost its instructions.
@@ -60,7 +75,8 @@ export type AttemptInfo = {
 
 async function callOllama(
   prompt: string,
-  opts: OllamaGenerateOptions
+  opts: OllamaGenerateOptions,
+  format?: Record<string, unknown>
 ): Promise<OllamaCallResult> {
   const url = opts.url ?? process.env.OLLAMA_URL ?? 'http://localhost:11434';
   const model = opts.model ?? process.env.OLLAMA_MODEL ?? 'qwen2:7b';
@@ -73,6 +89,8 @@ async function callOllama(
       model,
       prompt,
       stream: false,
+      ...(format ? { format } : {}),
+      ...(opts.think !== undefined ? { think: opts.think } : {}),
       options: { temperature: opts.temperature ?? 0.2, num_ctx: numCtx },
     }),
   });
@@ -124,12 +142,19 @@ type GenerateJsonArgs<TSchema extends ZodTypeAny> = {
   llmOptions?: Omit<OllamaGenerateOptions, 'maxRetries'>;
   /** Measurement hook, called after every attempt that got a model response. */
   onAttempt?: (info: AttemptInfo) => void;
+  /**
+   * Send the schema as Ollama `format` (default true). false = prompt-only,
+   * only useful to measure the difference.
+   */
+  structuredOutput?: boolean;
 };
 
 export async function generateJsonWithOllama<TSchema extends ZodTypeAny>(
   args: GenerateJsonArgs<TSchema>
 ): Promise<import('zod').infer<TSchema>> {
   const maxRetries = args.maxRetries ?? 2;
+  const format =
+    args.structuredOutput === false ? undefined : schemaToFormat(args.schema);
 
   const strict =
     args.strictJsonInstruction ??
@@ -146,7 +171,7 @@ export async function generateJsonWithOllama<TSchema extends ZodTypeAny>(
           )}\n\n${strict}\n\nNow output corrected JSON only.`;
 
     const startedAt = performance.now();
-    const call = await callOllama(prompt, args.llmOptions ?? {});
+    const call = await callOllama(prompt, args.llmOptions ?? {}, format);
     const durationMs = performance.now() - startedAt;
     const raw = call.response;
 
