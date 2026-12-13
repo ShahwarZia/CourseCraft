@@ -65,8 +65,8 @@
 
       <ul class="space-y-2">
         <li
-          v-for="(option, index) in flashcard.options"
-          :key="index"
+          v-for="(option, key) in flashcard.options"
+          :key="key"
           class="p-2 rounded bg-muted"
         >
           {{ option }}
@@ -150,10 +150,12 @@ watch(
 
 const flashcardLoading = ref(false);
 
+// Same shape as McqSchema (server/services/flashcards/schemas.ts), which is
+// what /api/generate-mcq returns after validation.
 const flashcard = ref<{
   question: string;
-  options: string[];
-  correctAnswerIndex: number;
+  options: Record<'A' | 'B' | 'C' | 'D', string>;
+  correctAnswer: 'A' | 'B' | 'C' | 'D';
 } | null>(null);
 
 async function generateFlashcard() {
