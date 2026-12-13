@@ -55,8 +55,6 @@ export async function segmentChapters(
   pagesText: string[],
   opts: SegmentChaptersOptions = {}
 ): Promise<ChapterBoundary[]> {
-  console.log('segmentChapters', pagesText);
-  console.log('opts', opts);
   const minChapters = opts.minChapters ?? 2;
   const minPagesPerChapter = opts.minPagesPerChapter ?? 2;
 
