@@ -4,6 +4,10 @@
 // (prompt, schema, retry loop). Runs outside Nuxt:
 //
 //   pnpm measure:mcq [pdfPath] [--models a,b,c] [--limit N] [--passages N]
+//                    [--num-ctx N] [--no-format] [--think true|false] [--label name]
+//
+// --num-ctx, --no-format and --think switch single fixes off or on, so their
+// effect can be measured on the same passages. --label names the results file.
 //
 // One MCQ per passage, like the app (generateMcq picks one passage per click).
 // Passages are spread evenly over each chapter, so runs are comparable.
@@ -18,6 +22,7 @@ import { extractText } from 'unpdf';
 import { segmentChapters } from '../server/lib/chapterSegmentation';
 import {
   generateJsonWithOllama,
+  resolveNumCtx,
   type AttemptInfo,
 } from '../server/lib/llm/ollamaAdapter';
 import {
@@ -45,6 +50,7 @@ type Chapter = {
 type ChapterResult = {
   ok: boolean;
   attempts: AttemptInfo[];
+  requestError?: string;
 };
 
 function parseCli() {
@@ -54,6 +60,10 @@ function parseCli() {
       models: { type: 'string' },
       limit: { type: 'string' },
       passages: { type: 'string' },
+      'num-ctx': { type: 'string' },
+      'no-format': { type: 'boolean' },
+      think: { type: 'string' },
+      label: { type: 'string' },
     },
   });
 
@@ -81,7 +91,37 @@ function parseCli() {
     throw new Error(`--passages must be a positive integer, got: ${values.passages}`);
   }
 
-  return { pdfPath: positionals[0] ?? findDefaultPdf(), models, limit, passagesPerChapter };
+  let numCtx: number | undefined;
+  if (values['num-ctx'] !== undefined) {
+    numCtx = Number(values['num-ctx']);
+    if (!Number.isInteger(numCtx) || numCtx < 1) {
+      throw new Error(`--num-ctx must be a positive integer, got: ${values['num-ctx']}`);
+    }
+  }
+
+  let think: boolean | undefined;
+  if (values.think !== undefined) {
+    if (values.think !== 'true' && values.think !== 'false') {
+      throw new Error(`--think must be true or false, got: ${values.think}`);
+    }
+    think = values.think === 'true';
+  }
+
+  const label = values.label ?? 'run';
+  if (!/^[A-Za-z0-9_-]+$/.test(label)) {
+    throw new Error(`--label may only contain letters, digits, - and _, got: ${label}`);
+  }
+
+  return {
+    pdfPath: positionals[0] ?? findDefaultPdf(),
+    models,
+    limit,
+    passagesPerChapter,
+    numCtx,
+    structuredOutput: !values['no-format'],
+    think,
+    label,
+  };
 }
 
 function findDefaultPdf(): string {
@@ -151,6 +191,7 @@ function summarize(results: ChapterResult[]) {
     'avg attempts':
       n === 0 ? '-' : (results.reduce((s, r) => s + r.attempts.length, 0) / n).toFixed(2),
     'final failures': n - finalOk,
+    'request errors': results.filter((r) => r.requestError !== undefined).length,
     'median s/MCQ': n === 0 ? '-' : median(seconds).toFixed(1),
     'max s/MCQ': n === 0 ? '-' : Math.max(...seconds).toFixed(1),
     'max promptTokens (attempt 0)':
@@ -159,10 +200,15 @@ function summarize(results: ChapterResult[]) {
 }
 
 async function main() {
-  const { pdfPath, models, limit, passagesPerChapter } = parseCli();
+  const { pdfPath, models, limit, passagesPerChapter, numCtx, structuredOutput, think, label } =
+    parseCli();
   const url = process.env.OLLAMA_URL ?? 'http://127.0.0.1:11434';
 
   console.log(`PDF: ${pdfPath}`);
+  console.log(
+    `Settings: num_ctx ${numCtx ?? 'adapter default'}, format ${structuredOutput ? 'on' : 'off'}, ` +
+      `think ${think ?? 'model default'}, label ${label}`
+  );
   const allChapters = await loadChapters(pdfPath);
   console.log(`\nChapters (${allChapters.length}):`);
   console.table(
@@ -191,7 +237,7 @@ async function main() {
 
   mkdirSync(RESULTS_DIR, { recursive: true });
   const stamp = new Date().toISOString().replace(/[:.]/g, '-');
-  const outPath = resolve(RESULTS_DIR, `mcq-baseline-${stamp}.jsonl`);
+  const outPath = resolve(RESULTS_DIR, `mcq-${label}-${stamp}.jsonl`);
   const writeLine = (obj: unknown) => appendFileSync(outPath, JSON.stringify(obj) + '\n');
 
   const summary: Record<string, ReturnType<typeof summarize>> = {};
@@ -202,7 +248,12 @@ async function main() {
 
     try {
       console.log('warm-up (loading model)...');
-      await ollamaControl(url, { model });
+      // Load with the same num_ctx as the measured requests: a different
+      // num_ctx makes Ollama reload the model, and that time would be counted.
+      await ollamaControl(url, {
+        model,
+        options: { num_ctx: resolveNumCtx(numCtx) },
+      });
 
       for (const { ch, passageIndex, passage } of items) {
         const base = {
@@ -212,9 +263,13 @@ async function main() {
           chapterChars: ch.text.length,
           passageIndex,
           passageChars: passage.length,
+          numCtx: numCtx ?? null,
+          format: structuredOutput,
+          think: think ?? null,
         };
         const attempts: AttemptInfo[] = [];
         let ok = false;
+        let requestError: string | undefined;
 
         try {
           await generateJsonWithOllama({
@@ -222,7 +277,8 @@ async function main() {
             prompt: buildMcqPrompt(buildChapterContext({ title: ch.title, text: passage })),
             maxRetries: MAX_RETRIES,
             strictJsonInstruction: MCQ_STRICT_JSON_INSTRUCTION,
-            llmOptions: { model, url },
+            llmOptions: { model, url, numCtx, think },
+            structuredOutput,
             onAttempt: (info) => {
               attempts.push(info);
               writeLine({ ...base, ...info });
@@ -238,10 +294,11 @@ async function main() {
           if (!validationExhausted) {
             // Request/HTTP error: no onAttempt call for it, so record it here.
             writeLine({ ...base, ok: false, requestError: message });
+            requestError = message;
           }
         }
 
-        results.push({ ok, attempts });
+        results.push({ ok, attempts, requestError });
         const secs = attempts.reduce((s, a) => s + a.durationMs, 0) / 1000;
         console.log(
           `[${model}] ch ${ch.index} "${ch.title}" passage ${passageIndex}: ${ok ? 'ok' : 'FAIL'}, ` +
