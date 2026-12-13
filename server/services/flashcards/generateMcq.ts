@@ -1,7 +1,7 @@
 // server/services/flashcards/generateMcq.ts
 
 import { buildChapterContext } from '../rag/contextBuilder';
-import { buildMcqPrompt } from './buildMcqPrompt';
+import { buildMcqPrompt, MCQ_STRICT_JSON_INSTRUCTION } from './buildMcqPrompt';
 import { McqSchema } from './schemas';
 import { getChapter } from '../rag/chapterRetriever';
 import { generateJsonWithOllama } from '~~/server/lib/llm/ollamaAdapter';
@@ -21,7 +21,6 @@ export async function generateMcq(
     prompt,
     schema: McqSchema,
     maxRetries: 2,
-    strictJsonInstruction:
-      'Return ONLY A SINGLE JSON Object containing a question, options, and correctAnswer. Do not wrap in markdown.',
+    strictJsonInstruction: MCQ_STRICT_JSON_INSTRUCTION,
   });
 }

@@ -1,5 +1,8 @@
 // server/services/flashcards/buildMcqPrompt.ts
 
+export const MCQ_STRICT_JSON_INSTRUCTION =
+  'Return ONLY A SINGLE JSON Object containing a question, options, and correctAnswer. Do not wrap in markdown.';
+
 export function buildMcqPrompt(context: string) {
   return `
 You are creating study flashcards.
