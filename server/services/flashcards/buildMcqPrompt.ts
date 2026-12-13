@@ -1,5 +1,17 @@
 // server/services/flashcards/buildMcqPrompt.ts
 
+import { z } from 'zod';
+import { McqSchema } from './schemas';
+
+// The JSON shape described in the prompt is generated from McqSchema, the same
+// schema that validates the model's answer, so the two cannot drift apart again.
+// io: 'input' describes what the model has to send.
+const { $schema: _draft, ...mcqJsonSchema } = z.toJSONSchema(McqSchema, {
+  io: 'input',
+});
+
+export const MCQ_JSON_SCHEMA_TEXT = JSON.stringify(mcqJsonSchema, null, 2);
+
 export const MCQ_STRICT_JSON_INSTRUCTION =
   'Return ONLY A SINGLE JSON Object containing a question, options, and correctAnswer. Do not wrap in markdown.';
 
@@ -18,13 +30,11 @@ Requirements:
 - Do not use information outside the chapter.
 - Keep wording concise.
 
-Return valid JSON matching:
+Return valid JSON matching this JSON Schema:
 
-{
-  "question": string,
-  "options": string[],
-  "correctAnswerIndex": number
-}
+${MCQ_JSON_SCHEMA_TEXT}
+
+"options" holds the four answers under the keys A, B, C and D. "correctAnswer" is the key of the correct option.
 
 CHAPTER:
 
