@@ -32,6 +32,7 @@ import {
 import { McqSchema } from '../server/services/flashcards/schemas';
 import { splitIntoPassages, spreadIndices } from '../server/services/flashcards/passages';
 import { buildChapterContext } from '../server/services/rag/contextBuilder';
+import { summarize, type ChapterResult } from './mcqSummary';
 
 const DEFAULT_MODELS = ['qwen3.5:4b', 'llama3.2:3b', 'granite4.1:3b'];
 const BOOKS_DIR = 'data/books';
@@ -45,12 +46,6 @@ type Chapter = {
   startPage: number;
   endPage: number;
   text: string;
-};
-
-type ChapterResult = {
-  ok: boolean;
-  attempts: AttemptInfo[];
-  requestError?: string;
 };
 
 function parseCli() {
@@ -159,42 +154,6 @@ async function ollamaControl(url: string, body: Record<string, unknown>) {
     throw new Error(`Ollama ${res.status} ${res.statusText}. ${txt}`.trim());
   }
   await res.json();
-}
-
-function median(xs: number[]): number {
-  if (xs.length === 0) return NaN;
-  const s = [...xs].sort((a, b) => a - b);
-  const mid = Math.floor(s.length / 2);
-  return s.length % 2 ? s[mid]! : (s[mid - 1]! + s[mid]!) / 2;
-}
-
-function pct(n: number, d: number): string {
-  return d === 0 ? '-' : `${((n / d) * 100).toFixed(0)}%`;
-}
-
-function summarize(results: ChapterResult[]) {
-  const n = results.length;
-  const seconds = results.map(
-    (r) => r.attempts.reduce((sum, a) => sum + a.durationMs, 0) / 1000
-  );
-  const firstPromptTokens = results
-    .map((r) => r.attempts.find((a) => a.attempt === 0)?.promptTokens)
-    .filter((t): t is number => typeof t === 'number');
-  const finalOk = results.filter((r) => r.ok).length;
-
-  return {
-    MCQs: n,
-    'first-try ok': pct(results.filter((r) => r.attempts[0]?.ok).length, n),
-    'final ok': pct(finalOk, n),
-    'avg attempts':
-      n === 0 ? '-' : (results.reduce((s, r) => s + r.attempts.length, 0) / n).toFixed(2),
-    'final failures': n - finalOk,
-    'request errors': results.filter((r) => r.requestError !== undefined).length,
-    'median s/MCQ': n === 0 ? '-' : median(seconds).toFixed(1),
-    'max s/MCQ': n === 0 ? '-' : Math.max(...seconds).toFixed(1),
-    'max promptTokens (attempt 0)':
-      firstPromptTokens.length === 0 ? '-' : Math.max(...firstPromptTokens),
-  };
 }
 
 async function main() {
