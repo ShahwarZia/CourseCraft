@@ -65,8 +65,8 @@
 
       <ul class="space-y-2">
         <li
-          v-for="(option, index) in flashcard.options"
-          :key="index"
+          v-for="(option, key) in flashcard.options"
+          :key="key"
           class="p-2 rounded bg-muted"
         >
           {{ option }}
@@ -77,6 +77,8 @@
 </template>
 
 <script setup lang="ts">
+import type { Mcq } from '~~/server/services/flashcards/schemas';
+
 type ChatMessage = {
   id: string;
   role: 'user' | 'assistant';
@@ -150,11 +152,10 @@ watch(
 
 const flashcardLoading = ref(false);
 
-const flashcard = ref<{
-  question: string;
-  options: string[];
-  correctAnswerIndex: number;
-} | null>(null);
+// The type comes from McqSchema, the same schema that validates what
+// /api/generate-mcq returns. Type-only import: nothing from the server ends up
+// in the browser bundle.
+const flashcard = ref<Mcq | null>(null);
 
 async function generateFlashcard() {
   flashcardLoading.value = true;

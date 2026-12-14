@@ -2,17 +2,36 @@
 
 import { z } from 'zod';
 
-export const McqSchema = z.object({
-  question: z.string(),
+const OPTION_KEYS = ['A', 'B', 'C', 'D'] as const;
 
-  options: z.object({
-    A: z.string(),
-    B: z.string(),
-    C: z.string(),
-    D: z.string(),
-  }),
+// Content checks that JSON Schema (Ollama `format`) cannot enforce. A failure
+// is a ZodError, so generateJsonWithOllama retries with this message.
+const answerText = z.string().trim().min(1, 'must not be empty');
 
-  correctAnswer: z.enum(['A', 'B', 'C', 'D']),
-});
+export const McqSchema = z
+  .object({
+    question: answerText,
+
+    options: z.object({
+      A: answerText,
+      B: answerText,
+      C: answerText,
+      D: answerText,
+    }),
+
+    correctAnswer: z.enum(OPTION_KEYS),
+  })
+  .superRefine((mcq, ctx) => {
+    const normalized = OPTION_KEYS.map((key) =>
+      mcq.options[key].toLowerCase().replace(/\s+/g, ' ')
+    );
+    if (new Set(normalized).size !== OPTION_KEYS.length) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['options'],
+        message: 'options A, B, C and D must be four different answers',
+      });
+    }
+  });
 
 export type Mcq = z.infer<typeof McqSchema>;
