@@ -36,6 +36,8 @@
     "happy-dom": "^20.8.8",
     "supabase": "^2.78.1",
     "tsx": "^4.23.16",
-    "vitest": "^4.1.1"
+    "typescript": "^6.0.3",
+    "vitest": "^4.1.1",
+    "vue-tsc": "^3.4.1"
   }
 }
