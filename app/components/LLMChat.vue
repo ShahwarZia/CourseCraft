@@ -80,14 +80,6 @@
 </template>
 
 <script setup lang="ts">
-import type { Mcq } from '~~/server/services/flashcards/schemas';
-
-type ChatMessage = {
-  id: string;
-  role: 'user' | 'assistant';
-  content: string;
-};
-
 type AskChapterResponse = {
   answer: string;
 };
@@ -97,10 +89,9 @@ const props = defineProps<{
   chapterIndex: number;
 }>();
 
-const loading = ref(false);
-const question = ref('');
-
-const messages = ref<ChatMessage[]>([]);
+// State lives in useChapterChat, so it survives this component unmounting.
+const { messages, loading, question, flashcard, flashcardLoading } =
+  useChapterChat(props.bookId);
 
 async function sendMessage() {
   const text = question.value.trim();
@@ -152,13 +143,6 @@ watch(
 );
 
 // -- Flashcard Generation --
-
-const flashcardLoading = ref(false);
-
-// The type comes from McqSchema, the same schema that validates what
-// /api/generate-mcq returns. Type-only import: nothing from the server ends up
-// in the browser bundle.
-const flashcard = ref<Mcq | null>(null);
 
 async function generateFlashcard() {
   flashcardLoading.value = true;

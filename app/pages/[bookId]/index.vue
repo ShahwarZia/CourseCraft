@@ -207,4 +207,9 @@ async function init() {
 }
 
 onMounted(init);
+
+// The chat state outlives LLMChat; end it with the page, so a later visit to
+// this book starts with an empty chat, as before.
+const { reset: resetChapterChat } = useChapterChat(bookId);
+onBeforeUnmount(resetChapterChat);
 </script>
