@@ -53,19 +53,25 @@
 
       <!-- PDF Viewer -->
       <div class="flex min-h-0 min-w-0 flex-1 flex-col gap-4 p-4">
-        <UButton
-          class="self-start lg:hidden"
-          icon="i-lucide-book-open"
-          label="Chapters"
-          color="neutral"
-          variant="outline"
-          @click="() => { open = true; }"
-        />
-        <div
-          class="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto lg:flex-row lg:overflow-hidden"
-        >
+        <div class="flex items-center justify-between gap-2 lg:hidden">
+          <UButton
+            icon="i-lucide-book-open"
+            label="Chapters"
+            color="neutral"
+            variant="outline"
+            @click="() => { open = true; }"
+          />
+          <UButton
+            icon="i-lucide-message-circle-question"
+            label="Ask & practice"
+            color="neutral"
+            variant="outline"
+            @click="() => { chatOpen = true; }"
+          />
+        </div>
+        <div class="flex min-h-0 flex-1 gap-4">
           <UCard
-            class="flex h-[75dvh] min-w-0 shrink-0 flex-col lg:h-auto lg:flex-1 lg:shrink"
+            class="flex min-w-0 flex-1 flex-col"
             :ui="{ body: 'min-h-0 flex-1 overflow-y-auto' }"
           >
             <template #header>
@@ -80,16 +86,12 @@
               :end-page="activeChapter.endPage"
             />
           </UCard>
+          <!-- Chat + MCQ, inline from lg. Below lg the slideover below shows
+               it; both instances share useChapterChat's state. -->
           <UCard
-            class="flex h-[75dvh] shrink-0 flex-col lg:h-auto lg:w-80 xl:w-100"
+            class="hidden shrink-0 flex-col lg:flex lg:w-80 xl:w-100"
             :ui="{ body: 'flex min-h-0 flex-1 flex-col p-0 sm:p-0' }"
           >
-            <template #header>
-              <h1 class="text-xl font-bold">
-                {{ activeChapter.title }}
-              </h1>
-            </template>
-            <!-- LEFT -->
             <LLMChat
               :book-id="bookId"
               :chapter-index="activeChapter.chapterIndex"
@@ -97,6 +99,27 @@
           </UCard>
         </div>
       </div>
+
+      <USlideover v-model:open="chatOpen" side="right" title="Ask & practice">
+        <template #content="{ close }">
+          <div class="relative flex min-h-0 flex-1 flex-col">
+            <LLMChat
+              :book-id="bookId"
+              :chapter-index="activeChapter.chapterIndex"
+            />
+            <!-- Below 448 px the slideover is full width, with no overlay
+                 left to tap, so it needs its own close button. -->
+            <UButton
+              class="absolute end-4 top-4"
+              icon="i-lucide-x"
+              color="neutral"
+              variant="ghost"
+              aria-label="Close"
+              @click="close"
+            />
+          </div>
+        </template>
+      </USlideover>
     </div>
   </div>
 </template>
@@ -105,6 +128,8 @@
 import type { NavigationMenuItem } from '@nuxt/ui';
 
 const open = ref(true);
+// Chat + MCQ slideover, only used below lg.
+const chatOpen = ref(false);
 
 const supabase = useSupabaseClient();
 const user = useSupabaseUser();
@@ -207,6 +232,18 @@ async function init() {
 }
 
 onMounted(init);
+
+// From lg the panel is inline, so close the slideover when the window grows
+// past USidebar's lg breakpoint.
+let lgQuery: MediaQueryList | null = null;
+function closeChatOnLg(event: MediaQueryListEvent) {
+  if (event.matches) chatOpen.value = false;
+}
+onMounted(() => {
+  lgQuery = window.matchMedia('(min-width: 1024px)');
+  lgQuery.addEventListener('change', closeChatOnLg);
+});
+onBeforeUnmount(() => lgQuery?.removeEventListener('change', closeChatOnLg));
 
 // The chat state outlives LLMChat; end it with the page, so a later visit to
 // this book starts with an empty chat, as before.
