@@ -67,12 +67,8 @@
         </UButton>
       </div>
     </form>
-    <div class="w-full block">
-      <UButton
-        @click="generateFlashcard"
-        class="block"
-        :loading="flashcardLoading"
-      >
+    <div class="px-4 pb-4">
+      <UButton block :loading="flashcardLoading" @click="generateFlashcard">
         Generate MCQ Flashcard
       </UButton>
     </div>
