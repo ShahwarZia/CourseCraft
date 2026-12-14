@@ -7,7 +7,7 @@ Server code in `server/`, tests in `tests/` (Vitest, Nuxt test environment).
 - Install: `pnpm install --frozen-lockfile`
 - Tests: `pnpm test`
 - Dev server: `pnpm dev` (needs `.env` with Supabase keys; not available right now)
-- MCQ measurement: `pnpm measure:mcq [--models a,b] [--passages N] [--num-ctx N] [--no-format] [--think true|false] [--label name]` (needs Ollama; results in `data/results/`)
+- MCQ measurement: `pnpm measure:mcq [--models a,b] [--passages N] [--num-ctx N] [--think true|false] [--label name]` (needs Ollama; results in `data/results/`)
 
 ## Environment
 - Runs in WSL Ubuntu. Ollama runs on Windows at http://127.0.0.1:11434 (WSL mirrored networking). CPU only.

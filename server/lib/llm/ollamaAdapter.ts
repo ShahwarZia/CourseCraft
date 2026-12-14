@@ -76,7 +76,7 @@ export type AttemptInfo = {
 async function callOllama(
   prompt: string,
   opts: OllamaGenerateOptions,
-  format?: Record<string, unknown>
+  format: Record<string, unknown>
 ): Promise<OllamaCallResult> {
   const url = opts.url ?? process.env.OLLAMA_URL ?? 'http://localhost:11434';
   const model = opts.model ?? process.env.OLLAMA_MODEL ?? 'qwen2:7b';
@@ -89,7 +89,7 @@ async function callOllama(
       model,
       prompt,
       stream: false,
-      ...(format ? { format } : {}),
+      format,
       ...(opts.think !== undefined ? { think: opts.think } : {}),
       options: { temperature: opts.temperature ?? 0.2, num_ctx: numCtx },
     }),
@@ -142,19 +142,13 @@ type GenerateJsonArgs<TSchema extends ZodTypeAny> = {
   llmOptions?: Omit<OllamaGenerateOptions, 'maxRetries'>;
   /** Measurement hook, called after every attempt that got a model response. */
   onAttempt?: (info: AttemptInfo) => void;
-  /**
-   * Send the schema as Ollama `format` (default true). false = prompt-only,
-   * only useful to measure the difference.
-   */
-  structuredOutput?: boolean;
 };
 
 export async function generateJsonWithOllama<TSchema extends ZodTypeAny>(
   args: GenerateJsonArgs<TSchema>
 ): Promise<import('zod').infer<TSchema>> {
   const maxRetries = args.maxRetries ?? 2;
-  const format =
-    args.structuredOutput === false ? undefined : schemaToFormat(args.schema);
+  const format = schemaToFormat(args.schema);
 
   const strict =
     args.strictJsonInstruction ??
