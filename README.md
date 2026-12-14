@@ -8,7 +8,7 @@ The planned flow is book → chapters → concepts → questions → short lesso
 
 ## Demo
 
-<!-- TODO: GIF of upload → chapters → MCQ -->
+![Opening a chapter and generating an MCQ (waiting time cut)](docs/demo.gif)
 
 A generated MCQ (llama3.2:3b, 45 s on CPU, valid on the first attempt):
 
@@ -68,9 +68,8 @@ flowchart LR
 
 ## Key decisions and trade-offs
 
-- **Measure before fixing.** `pnpm measure:mcq` runs the app's own prompt, schema and retry loop. It records every attempt through an injected `onAttempt` callback, so app behaviour is unchanged. Warm-up, sequential requests and one model in RAM at a time keep CPU timings fair.
 - **Bounded input.** One question needs one concept-sized input, not a whole chapter. Until concept extraction exists, a passage of at most 6,000 characters stands in. `num_ctx` is set explicitly (8192, `OLLAMA_NUM_CTX`), and a warning is logged when a prompt reaches the limit.
-- **One schema, three uses.** The Zod `McqSchema` produces the JSON Schema in the prompt, the Ollama `format` and the validation, so they cannot drift apart again.
+- **One schema, three uses.** The Zod `McqSchema` produces the JSON Schema in the prompt, the Ollama `format` and the validation, so they cannot drift apart.
 - **Structure from constrained decoding, content rules in code.** Ollama's `format` guarantees fields, types and the A to D answer. Rules JSON Schema cannot express, like four different options, are Zod refinements; a failure triggers a retry with the error message.
 - **Valid is not correct.** Schema checks don't catch a question with two true options, which happened in one run. The planned fix is a true statement per concept as the source of truth for each question.
 - **Model choice on CPU.** llama3.2:3b is the fastest valid option; qwen3.5:4b only works with thinking off.
