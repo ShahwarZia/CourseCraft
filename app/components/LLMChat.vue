@@ -1,5 +1,5 @@
 <template>
-  <div class="flex flex-col h-full border-r border-default bg-default">
+  <div class="flex flex-col h-full min-h-0 border-r border-default bg-default">
     <!-- Header -->
     <div class="p-4 border-b border-default">
       <h3 class="font-semibold">Ask this Chapter</h3>
@@ -8,26 +8,47 @@
       </p>
     </div>
 
-    <!-- Messages -->
-    <div class="flex-1 overflow-y-auto p-4 space-y-4">
-      <div
-        v-for="message in messages"
-        :key="message.id"
-        class="flex"
-        :class="message.role === 'user' ? 'justify-end' : 'justify-start'"
-      >
+    <!-- Scroll area: messages and flashcard -->
+    <div class="min-h-0 flex-1 overflow-y-auto">
+      <!-- Messages -->
+      <div class="p-4 space-y-4">
         <div
-          class="max-w-[85%] rounded-lg px-4 py-3"
-          :class="
-            message.role === 'user' ? 'bg-primary text-white' : 'bg-muted'
-          "
+          v-for="message in messages"
+          :key="message.id"
+          class="flex"
+          :class="message.role === 'user' ? 'justify-end' : 'justify-start'"
         >
-          {{ message.content }}
+          <div
+            class="max-w-[85%] rounded-lg px-4 py-3"
+            :class="
+              message.role === 'user' ? 'bg-primary text-white' : 'bg-muted'
+            "
+          >
+            {{ message.content }}
+          </div>
+        </div>
+
+        <div v-if="loading" class="bg-muted rounded-lg px-4 py-3 max-w-[85%]">
+          Thinking...
         </div>
       </div>
 
-      <div v-if="loading" class="bg-muted rounded-lg px-4 py-3 max-w-[85%]">
-        Thinking...
+      <div v-if="flashcard" class="mx-4 mb-4 rounded-lg border p-4">
+        <h3 class="font-semibold mb-2">Flashcard</h3>
+
+        <p class="mb-4">
+          {{ flashcard.question }}
+        </p>
+
+        <ul class="space-y-2">
+          <li
+            v-for="(option, key) in flashcard.options"
+            :key="key"
+            class="p-2 rounded bg-muted"
+          >
+            {{ option }}
+          </li>
+        </ul>
       </div>
     </div>
 
@@ -46,45 +67,15 @@
         </UButton>
       </div>
     </form>
-    <div class="w-full block">
-      <UButton
-        @click="generateFlashcard"
-        class="block"
-        :loading="flashcardLoading"
-      >
+    <div class="px-4 pb-4">
+      <UButton block :loading="flashcardLoading" @click="generateFlashcard">
         Generate MCQ Flashcard
       </UButton>
-    </div>
-
-    <div v-if="flashcard" class="mx-4 mt-4 rounded-lg border p-4">
-      <h3 class="font-semibold mb-2">Flashcard</h3>
-
-      <p class="mb-4">
-        {{ flashcard.question }}
-      </p>
-
-      <ul class="space-y-2">
-        <li
-          v-for="(option, key) in flashcard.options"
-          :key="key"
-          class="p-2 rounded bg-muted"
-        >
-          {{ option }}
-        </li>
-      </ul>
     </div>
   </div>
 </template>
 
 <script setup lang="ts">
-import type { Mcq } from '~~/server/services/flashcards/schemas';
-
-type ChatMessage = {
-  id: string;
-  role: 'user' | 'assistant';
-  content: string;
-};
-
 type AskChapterResponse = {
   answer: string;
 };
@@ -94,10 +85,9 @@ const props = defineProps<{
   chapterIndex: number;
 }>();
 
-const loading = ref(false);
-const question = ref('');
-
-const messages = ref<ChatMessage[]>([]);
+// State lives in useChapterChat, so it survives this component unmounting.
+const { messages, loading, question, flashcard, flashcardLoading } =
+  useChapterChat(props.bookId);
 
 async function sendMessage() {
   const text = question.value.trim();
@@ -149,13 +139,6 @@ watch(
 );
 
 // -- Flashcard Generation --
-
-const flashcardLoading = ref(false);
-
-// The type comes from McqSchema, the same schema that validates what
-// /api/generate-mcq returns. Type-only import: nothing from the server ends up
-// in the browser bundle.
-const flashcard = ref<Mcq | null>(null);
 
 async function generateFlashcard() {
   flashcardLoading.value = true;
