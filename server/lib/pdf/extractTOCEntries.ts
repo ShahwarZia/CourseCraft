@@ -9,7 +9,7 @@ export type TocEntry = {
 function extractLevel(title: string): number {
   const match = title.match(/^(\d+(\.\d+)*)/);
   if (!match) return 99;
-  return match[1].split('.').length;
+  return match[1]!.split('.').length;
 }
 
 function cleanTitle(raw: string): string {
@@ -34,7 +34,7 @@ export function extractTocEntries(pages: ExtractedPage[]): TocEntry[] {
     const matches = text.matchAll(/(\d+(?:\.\d+)*)\s+(.{3,}?)\s+(\d{1,4})\b/g);
 
     for (const match of matches) {
-      const fullNumber = match[1]; // 1, 1.1, etc.
+      const fullNumber = match[1]!; // 1, 1.1, etc.
       const rawTitle = match[2]; // messy title text
       const pageNum = Number(match[3]);
 
