@@ -70,7 +70,10 @@
           />
         </div>
         <div class="flex min-h-0 flex-1 gap-4">
+          <!-- Keyed per chapter so the card's scroll body is re-created and
+               a new chapter starts at the top. -->
           <UCard
+            :key="`${activeChapter.chapterIndex}-${activeChapter.startPage}-${activeChapter.endPage}`"
             class="flex min-w-0 flex-1 flex-col"
             :ui="{ body: 'min-h-0 flex-1 overflow-y-auto' }"
           >
@@ -80,7 +83,6 @@
               </h1>
             </template>
             <PdfChapterViewer
-              :key="`${activeChapter.chapterIndex}-${activeChapter.startPage}-${activeChapter.endPage}`"
               :pdf-url="pdfUrl"
               :start-page="activeChapter.startPage + 1"
               :end-page="activeChapter.endPage"
