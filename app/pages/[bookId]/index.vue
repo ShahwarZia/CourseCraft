@@ -24,7 +24,7 @@
     </div>
 
     <!-- Reader -->
-    <div v-else class="flex h-full w-full">
+    <div v-else class="flex h-full w-full min-w-0">
       <!-- Sidebar -->
       <USidebar
         v-model:open="open"
@@ -52,11 +52,21 @@
       </USidebar>
 
       <!-- PDF Viewer -->
-      <div class="mt-4 flex flex-1 flex-col">
-        <div class="flex overflow-hidden">
+      <div class="flex min-h-0 min-w-0 flex-1 flex-col gap-4 p-4">
+        <UButton
+          class="self-start lg:hidden"
+          icon="i-lucide-book-open"
+          label="Chapters"
+          color="neutral"
+          variant="outline"
+          @click="() => { open = true; }"
+        />
+        <div
+          class="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto lg:flex-row lg:overflow-hidden"
+        >
           <UCard
-            class="h-full"
-            :ui="{ body: 'flex flex-1 max-h-full overflow-auto' }"
+            class="flex h-[75dvh] min-w-0 shrink-0 flex-col lg:h-auto lg:flex-1 lg:shrink"
+            :ui="{ body: 'min-h-0 flex-1 overflow-y-auto' }"
           >
             <template #header>
               <h1 class="text-xl font-bold">
@@ -70,7 +80,10 @@
               :end-page="activeChapter.endPage"
             />
           </UCard>
-          <UCard class="h-full" :ui="{ body: 'w-100  shrink-0' }">
+          <UCard
+            class="flex h-[75dvh] shrink-0 flex-col lg:h-auto lg:w-80 xl:w-100"
+            :ui="{ body: 'flex min-h-0 flex-1 flex-col p-0 sm:p-0' }"
+          >
             <template #header>
               <h1 class="text-xl font-bold">
                 {{ activeChapter.title }}
@@ -119,6 +132,9 @@ const chapterItems = computed<NavigationMenuItem[]>(() =>
     active: selectedChapterIndex.value === chapter.chapterIndex,
     onSelect: () => {
       selectedChapterIndex.value = chapter.chapterIndex;
+      // Mirrors USidebar's lg breakpoint: below it the sidebar is a slideover,
+      // which should close after a pick. Above it, keep the sidebar open.
+      if (window.matchMedia('(max-width: 1023px)').matches) open.value = false;
     },
   }))
 );

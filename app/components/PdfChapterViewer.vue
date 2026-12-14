@@ -1,10 +1,11 @@
 <template>
-  <div class="flex flex-col gap-6 w-full overflow-auto p-6 2xl:px-28">
+  <div class="flex flex-col gap-6 w-full p-6 2xl:px-28">
+    <!-- self-center: a stretched flex item would scale the canvas up. -->
     <canvas
       v-for="page in renderedPages"
       :key="page"
       :ref="(el) => registerCanvas(el, page)"
-      class="shadow-lg rounded bg-accented"
+      class="shadow-lg rounded bg-accented self-center h-auto max-w-full"
     />
   </div>
 </template>
