@@ -77,6 +77,8 @@
 </template>
 
 <script setup lang="ts">
+import type { Mcq } from '~~/server/services/flashcards/schemas';
+
 type ChatMessage = {
   id: string;
   role: 'user' | 'assistant';
@@ -150,13 +152,10 @@ watch(
 
 const flashcardLoading = ref(false);
 
-// Same shape as McqSchema (server/services/flashcards/schemas.ts), which is
-// what /api/generate-mcq returns after validation.
-const flashcard = ref<{
-  question: string;
-  options: Record<'A' | 'B' | 'C' | 'D', string>;
-  correctAnswer: 'A' | 'B' | 'C' | 'D';
-} | null>(null);
+// The type comes from McqSchema, the same schema that validates what
+// /api/generate-mcq returns. Type-only import: nothing from the server ends up
+// in the browser bundle.
+const flashcard = ref<Mcq | null>(null);
 
 async function generateFlashcard() {
   flashcardLoading.value = true;
