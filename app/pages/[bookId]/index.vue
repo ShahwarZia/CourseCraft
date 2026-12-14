@@ -226,7 +226,11 @@ async function loadChapters() {
       })
   );
 
-  chapters.value = loadedChapters.filter((chapter) => chapter?.title);
+  // Storage lists files by name (chapter_10 before chapter_2), so sort by the
+  // numeric chapterIndex.
+  chapters.value = loadedChapters
+    .filter((chapter) => chapter?.title)
+    .sort((a, b) => a.chapterIndex - b.chapterIndex);
 
   selectedChapterIndex.value = chapters.value?.[0]?.chapterIndex ?? null;
 }
