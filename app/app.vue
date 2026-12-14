@@ -32,7 +32,7 @@
       </template>
     </UHeader>
     <UApp>
-      <UMain class="h-[calc(100lvh-var(--ui-header-height))]">
+      <UMain class="h-[calc(100dvh-var(--ui-header-height))] min-h-0">
         <NuxtLayout>
           <NuxtPage />
         </NuxtLayout>

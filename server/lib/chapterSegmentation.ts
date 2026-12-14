@@ -33,9 +33,28 @@ function normalizeText(s: string) {
     .trim();
 }
 
+const ROMAN_VALUES: Record<string, number> = {
+  i: 1,
+  v: 5,
+  x: 10,
+  l: 50,
+  c: 100,
+  d: 500,
+  m: 1000,
+};
+
+// Subtractive rule: a smaller value before a larger one is subtracted (iv = 4).
+function romanToNumber(roman: string): number {
+  const values = roman.toLowerCase().split('').map((ch) => ROMAN_VALUES[ch] ?? 0);
+  return values.reduce(
+    (sum, v, i) => (v < (values[i + 1] ?? 0) ? sum - v : sum + v),
+    0
+  );
+}
+
 function extractHeadingFromLine(
   line: string
-): { heading: string; title: string } | null {
+): { heading: string; title: string; number: number } | null {
   const lineNorm = normalizeText(line);
   if (!lineNorm) return null;
 
@@ -44,11 +63,14 @@ function extractHeadingFromLine(
   const m = lineNorm.match(chapterRegex);
   if (!m) return null;
 
-  const rawNumber = m[2];
+  const rawNumber = m[2]!;
   const rawTitle = (m[3] ?? '').trim();
   const title = rawTitle ? rawTitle : `Chapter ${rawNumber}`;
+  const number = /^[0-9]+$/.test(rawNumber)
+    ? Number.parseInt(rawNumber, 10)
+    : romanToNumber(rawNumber);
 
-  return { heading: `Chapter ${rawNumber}`, title };
+  return { heading: `Chapter ${rawNumber}`, title, number };
 }
 
 export async function segmentChapters(
@@ -64,6 +86,12 @@ export async function segmentChapters(
     heading: string;
   }> = [];
 
+  // Number of the last accepted heading. A heading is accepted only if it
+  // continues the sequence (the first may have any number), so a
+  // cross-reference like "Chapter 2; in those implementations, ..." on a page
+  // of chapter 3 is not taken for a heading.
+  let lastAccepted: number | null = null;
+
   // Heuristic: scan each page for a line that looks like a chapter heading.
   for (let pageIndex = 0; pageIndex < pagesText.length; pageIndex++) {
     const page = pagesText[pageIndex];
@@ -76,6 +104,9 @@ export async function segmentChapters(
     for (const line of lines) {
       const h = extractHeadingFromLine(line);
       if (!h) continue;
+      // Out of sequence: keep scanning, the page's real heading may follow.
+      if (lastAccepted !== null && h.number !== lastAccepted + 1) continue;
+      lastAccepted = h.number;
 
       const excerpt = normalizeText(first2000.slice(0, 200));
       headingCandidates.push({
