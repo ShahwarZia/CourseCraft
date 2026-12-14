@@ -4,9 +4,9 @@
 // (prompt, schema, retry loop). Runs outside Nuxt:
 //
 //   pnpm measure:mcq [pdfPath] [--models a,b,c] [--limit N] [--passages N]
-//                    [--num-ctx N] [--no-format] [--think true|false] [--label name]
+//                    [--num-ctx N] [--think true|false] [--label name]
 //
-// --num-ctx, --no-format and --think switch single fixes off or on, so their
+// --num-ctx and --think switch single fixes off or on, so their
 // effect can be measured on the same passages. --label names the results file.
 //
 // One MCQ per passage, like the app (generateMcq picks one passage per click).
@@ -61,7 +61,6 @@ function parseCli() {
       limit: { type: 'string' },
       passages: { type: 'string' },
       'num-ctx': { type: 'string' },
-      'no-format': { type: 'boolean' },
       think: { type: 'string' },
       label: { type: 'string' },
     },
@@ -118,7 +117,6 @@ function parseCli() {
     limit,
     passagesPerChapter,
     numCtx,
-    structuredOutput: !values['no-format'],
     think,
     label,
   };
@@ -200,13 +198,12 @@ function summarize(results: ChapterResult[]) {
 }
 
 async function main() {
-  const { pdfPath, models, limit, passagesPerChapter, numCtx, structuredOutput, think, label } =
-    parseCli();
+  const { pdfPath, models, limit, passagesPerChapter, numCtx, think, label } = parseCli();
   const url = process.env.OLLAMA_URL ?? 'http://127.0.0.1:11434';
 
   console.log(`PDF: ${pdfPath}`);
   console.log(
-    `Settings: num_ctx ${numCtx ?? 'adapter default'}, format ${structuredOutput ? 'on' : 'off'}, ` +
+    `Settings: num_ctx ${numCtx ?? 'adapter default'}, ` +
       `think ${think ?? 'model default'}, label ${label}`
   );
   const allChapters = await loadChapters(pdfPath);
@@ -264,7 +261,6 @@ async function main() {
           passageIndex,
           passageChars: passage.length,
           numCtx: numCtx ?? null,
-          format: structuredOutput,
           think: think ?? null,
         };
         const attempts: AttemptInfo[] = [];
@@ -278,7 +274,6 @@ async function main() {
             maxRetries: MAX_RETRIES,
             strictJsonInstruction: MCQ_STRICT_JSON_INSTRUCTION,
             llmOptions: { model, url, numCtx, think },
-            structuredOutput,
             onAttempt: (info) => {
               attempts.push(info);
               writeLine({ ...base, ...info });
