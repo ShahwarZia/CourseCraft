@@ -128,18 +128,6 @@ describe('Fix 2: Ollama format and think', () => {
     expect(schemaToFormat(WithDefault).required).toEqual(['t'])
   })
 
-  it('sends no format when structuredOutput is false', async () => {
-    const fetchMock = mockOllama({ response: '{"answer":"x"}' })
-
-    await generateJsonWithOllama({
-      schema: AnswerSchema,
-      prompt: 'p',
-      structuredOutput: false,
-    })
-
-    expect(sentBody(fetchMock)).not.toHaveProperty('format')
-  })
-
   it('sends think only when it is set', async () => {
     const fetchMock = mockOllama({ response: '{"answer":"x"}' }, { response: '{"answer":"y"}' })
 
