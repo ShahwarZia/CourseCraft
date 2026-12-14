@@ -68,14 +68,14 @@ function detectChapterAnchors(pages: ExtractedPage[]) {
     const numberedMatch = top.match(/^(\d+(\.\d+)*)\s+(.+)/);
     if (numberedMatch) {
       score += 4;
-      titleGuess = numberedMatch[3];
+      titleGuess = numberedMatch[3]!;
     }
 
     // title-like formatting (short lines near top)
     const shortTopLines = lines.slice(0, 5).filter((l) => l.length < 80);
     if (shortTopLines.length > 0) {
       score += 1;
-      if (!titleGuess) titleGuess = shortTopLines[0];
+      if (!titleGuess) titleGuess = shortTopLines[0]!;
     }
 
     // avoid TOC pages
