@@ -52,7 +52,6 @@ async function renderPdf() {
   if (!pdf.numPages || pdf.numPages <= 0) return;
 
   for (let pageNum = props.startPage; pageNum <= props.endPage; pageNum++) {
-    if (pageNum == 0) pageNum = 1;
     const page = await pdf.getPage(pageNum);
 
     const viewport = page.getViewport({

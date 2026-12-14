@@ -84,8 +84,8 @@
             </template>
             <PdfChapterViewer
               :pdf-url="pdfUrl"
-              :start-page="activeChapter.startPage + 1"
-              :end-page="activeChapter.endPage"
+              :start-page="activePdfPages!.start"
+              :end-page="activePdfPages!.end"
             />
           </UCard>
           <!-- Chat + MCQ, inline from lg. Below lg the slideover below shows
@@ -150,6 +150,12 @@ const activeChapter = computed(() =>
   chapters.value.find(
     (chapter) => chapter.chapterIndex === selectedChapterIndex.value
   )
+);
+
+// 1-based PDF pages of the active chapter; null only when there is none, and
+// then the viewer isn't rendered.
+const activePdfPages = computed(() =>
+  activeChapter.value ? chapterPdfPages(activeChapter.value) : null
 );
 
 const chapterItems = computed<NavigationMenuItem[]>(() =>
